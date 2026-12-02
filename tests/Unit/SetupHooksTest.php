@@ -78,26 +78,21 @@ describe('plugin_topx_install', function (): void {
 	it('migrates the decimal places out of final_number on first upgrade', function (): void {
 		$GLOBALS['__test_db_calls'] = [];
 
-		// The table already exists (an upgrade), final_decimals is absent on the
-		// pre-check (so a migration is needed) and present afterwards (added by
-		// the schema refresh); every other column already exists so the id
-		// backfill is skipped.
+		// The table already exists (an upgrade) and final_decimals is absent on
+		// the pre-check. Like core's db_column_exists(), the stub keeps reporting
+		// it missing for the rest of the request, so the migration must confirm
+		// the column with its own query; every other column already exists so
+		// the id backfill is skipped.
 		$GLOBALS['__test_table_exists'] = ['plugin_topx_source' => true];
 
-		$seen = 0;
-		$GLOBALS['__test_db_column_exists'] = function ($t, $c) use (&$seen) {
-			if ($c === 'final_decimals') {
-				$seen++;
-
-				return $seen > 1;
-			}
-
-			return true;
+		$GLOBALS['__test_db_column_exists'] = function ($t, $c) {
+			return $c !== 'final_decimals';
 		};
 
-		// Sources already exist, so seeding is skipped.
+		// Sources already exist (seeding is skipped) and SHOW COLUMNS finds the
+		// newly added column.
 		$GLOBALS['__test_db_fetch_cell'] = function ($sql) {
-			return 9;
+			return strpos($sql, "SHOW COLUMNS FROM plugin_topx_source LIKE 'final_decimals'") !== false ? 'final_decimals' : 9;
 		};
 
 		topx_setup_database();
@@ -178,33 +173,95 @@ describe('plugin_topx_check_config', function (): void {
 });
 
 describe('plugin_topx_upgrade', function (): void {
-	it('registers the management realm and nav hook catch-ups on a relevant page', function (): void {
-		$tmp = sys_get_temp_dir() . '/topx_upg_' . uniqid();
-		mkdir($tmp . '/plugins/topx', 0777, true);
-		copy(dirname(__DIR__, 2) . '/INFO', $tmp . '/plugins/topx/INFO');
+	beforeEach(function (): void {
+		$this->tmp = sys_get_temp_dir() . '/topx_upg_' . uniqid();
+		mkdir($this->tmp . '/plugins/topx', 0777, true);
+		copy(dirname(__DIR__, 2) . '/INFO', $this->tmp . '/plugins/topx/INFO');
 
-		$GLOBALS['config']['base_path']      = $tmp;
+		$this->base_path = $GLOBALS['config']['base_path'];
+
+		$GLOBALS['config']['base_path']      = $this->tmp;
+		$GLOBALS['topx_upgrade_checked']     = false;
 		$GLOBALS['__test_registered_hooks']  = [];
 		$GLOBALS['__test_registered_realms'] = [];
+		$GLOBALS['__test_db_calls']          = [];
+	});
 
-		// Falsy db_fetch_cell => the hook/realm catch-up guards both fire.
+	afterEach(function (): void {
+		unset($GLOBALS['__test_db_fetch_cell'], $GLOBALS['__test_db_fetch_assoc']);
+
+		$GLOBALS['config']['base_path'] = $this->base_path;
+		$GLOBALS['topx_upgrade_checked'] = false;
+		test_set_current_page('');
+
+		unlink($this->tmp . '/plugins/topx/INFO');
+		rmdir($this->tmp . '/plugins/topx');
+		rmdir($this->tmp . '/plugins');
+		rmdir($this->tmp);
+	});
+
+	it('normalizes the legacy view realm and back-registers missing hooks on a version change', function (): void {
+		// 0.7 state: old version recorded, no management realm, only the tab hooks.
 		$GLOBALS['__test_db_fetch_cell'] = function ($sql) {
-			return '';
+			return strpos($sql, 'SELECT version') !== false ? '0.7' : '';
+		};
+		$GLOBALS['__test_db_fetch_assoc'] = function ($sql) {
+			return [['hook' => 'top_header_tabs'], ['hook' => 'top_graph_header_tabs']];
 		};
 
 		test_set_current_page('index.php');
 
 		expect(plugin_topx_upgrade())->toBeFalse();
 
-		$realm_files = array_column($GLOBALS['__test_registered_realms'], 'file');
-		expect($realm_files)->toContain('topx_sources.php');
+		// Re-registering 'topx.php' is what lets core match and rewrite 0.7's 'topx.php,' row.
+		expect($GLOBALS['__test_registered_realms'][0])->toMatchArray([
+			'file'        => 'topx.php',
+			'description' => 'Plugin TopX - View',
+		]);
+		expect(array_column($GLOBALS['__test_registered_realms'], 'file'))->toContain('topx_sources.php');
 
-		unset($GLOBALS['__test_db_fetch_cell']);
+		$hooks = array_column($GLOBALS['__test_registered_hooks'], 'enabled', 'hook');
+		expect($hooks)->toBe(['config_arrays' => true, 'draw_navigation_text' => true]);
+	});
 
-		unlink($tmp . '/plugins/topx/INFO');
-		rmdir($tmp . '/plugins/topx');
-		rmdir($tmp . '/plugins');
-		rmdir($tmp);
+	it('only reconciles hooks when the version is unchanged', function (): void {
+		$current = plugin_topx_version()['version'];
+
+		$GLOBALS['__test_db_fetch_cell'] = function ($sql) use ($current) {
+			return strpos($sql, 'SELECT version') !== false ? $current : '';
+		};
+		$GLOBALS['__test_db_fetch_assoc'] = function ($sql) {
+			return [['hook' => 'config_arrays'], ['hook' => 'draw_navigation_text']];
+		};
+
+		test_set_current_page('topx.php');
+
+		expect(plugin_topx_upgrade())->toBeFalse();
+		expect($GLOBALS['__test_registered_realms'])->toBe([]);
+		expect($GLOBALS['__test_registered_hooks'])->toBe([]);
+		expect($GLOBALS['__test_db_calls'])->toBe([]);
+	});
+
+	it('runs at most once per request, including when triggered from the tab hook', function (): void {
+		$lookups = 0;
+
+		$GLOBALS['__test_db_fetch_cell'] = function ($sql) use (&$lookups) {
+			if (strpos($sql, 'SELECT version') !== false) {
+				$lookups++;
+			}
+
+			return '';
+		};
+
+		test_set_current_page('index.php');
+
+		ob_start();
+		topx_show_tab();
+		ob_end_clean();
+
+		expect($GLOBALS['topx_upgrade_checked'])->toBeTrue();
+		expect(plugin_topx_upgrade())->toBeFalse();
+		expect($lookups)->toBe(1);
 	});
 });
 
@@ -221,6 +278,11 @@ describe('topx_draw_navigation_text', function (): void {
 });
 
 describe('topx_show_tab', function (): void {
+	beforeEach(function (): void {
+		// Off a relevant page the upgrade check returns before touching the database.
+		test_set_current_page('graph_view.php');
+	});
+
 	afterEach(function (): void {
 		unset($GLOBALS['__test_is_realm_allowed'], $GLOBALS['__test_api_user_realm_auth']);
 	});
@@ -248,8 +310,13 @@ describe('topx_show_tab', function (): void {
 });
 
 describe('topx_upgrade_management_realm', function (): void {
+	beforeEach(function (): void {
+		$GLOBALS['__test_db_calls']          = [];
+		$GLOBALS['__test_registered_realms'] = [];
+	});
+
 	afterEach(function (): void {
-		unset($GLOBALS['__test_db_fetch_cell']);
+		unset($GLOBALS['__test_db_fetch_cell'], $GLOBALS['__test_config_options']['admin_user']);
 
 		$GLOBALS['__test_db_calls']          = [];
 		$GLOBALS['__test_registered_realms'] = [];
@@ -260,69 +327,71 @@ describe('topx_upgrade_management_realm', function (): void {
 		// function name matches this regex; renaming the function would make the
 		// realm registration silently fail (the cause of the upgrade 401).
 		expect(preg_match('/(install|upgrade|setup)/i', 'topx_upgrade_management_realm'))->toBe(1);
+		expect(preg_match('/(install|upgrade|setup)/i', 'topx_upgrade_hooks'))->toBe(1);
 	});
 
-	it('registers the management realm when it is missing', function (): void {
-		$GLOBALS['__test_registered_realms'] = [];
-
-		// No management realm yet; the view realm exists.
+	it('leaves an existing management realm and its grants alone', function (): void {
 		$GLOBALS['__test_db_fetch_cell'] = function ($sql) {
-			if (strpos($sql, "file = 'topx.php'") !== false) {
-				return 3;
-			}
+			return 5;
+		};
 
+		topx_upgrade_management_realm();
+
+		expect($GLOBALS['__test_registered_realms'])->toBe([]);
+		expect($GLOBALS['__test_db_calls'])->toBe([]);
+	});
+
+	it('creates the realm without core auto-grant and grants it to administrators only', function (): void {
+		$GLOBALS['__test_config_options']['admin_user'] = '1';
+
+		$lookups = 0;
+		$GLOBALS['__test_db_fetch_cell'] = function ($sql) use (&$lookups) {
+			// Missing on the first lookup, present after registration.
+			return $lookups++ === 0 ? '' : 5;
+		};
+
+		topx_upgrade_management_realm();
+
+		expect($GLOBALS['__test_registered_realms'])->toHaveCount(1);
+		expect($GLOBALS['__test_registered_realms'][0])->toMatchArray([
+			'file'    => 'topx_sources.php',
+			'enabled' => false,
+		]);
+
+		$calls = array_map(function ($call) {
+			return [preg_replace('/\s+/', ' ', $call['sql']), $call['params']];
+		}, $GLOBALS['__test_db_calls']);
+
+		expect($calls)->toBe([
+			['INSERT IGNORE INTO user_auth_realm (user_id, realm_id) VALUES (?, ?)', [1, 105]],
+			['INSERT IGNORE INTO user_auth_realm (user_id, realm_id) SELECT user_id, ? FROM user_auth_realm WHERE realm_id = 1', [105]],
+			['INSERT IGNORE INTO user_auth_group_realm (group_id, realm_id) SELECT group_id, ? FROM user_auth_group_realm WHERE realm_id = 1', [105]],
+		]);
+	});
+
+	it('skips the admin-user grant when no admin user is configured', function (): void {
+		$GLOBALS['__test_config_options']['admin_user'] = '0';
+
+		$lookups = 0;
+		$GLOBALS['__test_db_fetch_cell'] = function ($sql) use (&$lookups) {
+			return $lookups++ === 0 ? '' : 5;
+		};
+
+		topx_upgrade_management_realm();
+
+		expect($GLOBALS['__test_db_calls'])->toHaveCount(2);
+		expect($GLOBALS['__test_db_calls'][0]['sql'])->toContain('WHERE realm_id = 1');
+	});
+
+	it('grants nothing when the realm could not be registered', function (): void {
+		$GLOBALS['__test_db_fetch_cell'] = function ($sql) {
 			return '';
 		};
 
 		topx_upgrade_management_realm();
 
-		$files = array_column($GLOBALS['__test_registered_realms'], 'file');
-		expect($files)->toContain('topx_sources.php');
-	});
-
-	it('grants the management realm to existing view-realm holders', function (): void {
-		$GLOBALS['__test_db_calls'] = [];
-
-		$GLOBALS['__test_db_fetch_cell'] = function ($sql) {
-			if (strpos($sql, "file = 'topx_sources.php'") !== false) {
-				return 5;
-			}
-
-			if (strpos($sql, "file = 'topx.php'") !== false) {
-				return 3;
-			}
-
-			return '';
-		};
-
-		topx_upgrade_management_realm();
-
-		$grants = array_values(array_filter($GLOBALS['__test_db_calls'], function ($call) {
-			return $call['fn'] === 'db_execute_prepared' && strpos($call['sql'], 'INSERT IGNORE INTO user_auth_realm') !== false;
-		}));
-
-		expect($grants)->toHaveCount(1);
-		expect($grants[0]['params'])->toBe([105, 103]);
-	});
-
-	it('does nothing when the view realm is absent', function (): void {
-		$GLOBALS['__test_db_calls'] = [];
-
-		$GLOBALS['__test_db_fetch_cell'] = function ($sql) {
-			if (strpos($sql, "file = 'topx_sources.php'") !== false) {
-				return 5;
-			}
-
-			return '';
-		};
-
-		topx_upgrade_management_realm();
-
-		$grants = array_values(array_filter($GLOBALS['__test_db_calls'], function ($call) {
-			return $call['fn'] === 'db_execute_prepared' && strpos($call['sql'], 'user_auth_realm') !== false;
-		}));
-
-		expect($grants)->toBe([]);
+		expect($GLOBALS['__test_registered_realms'])->toHaveCount(1);
+		expect($GLOBALS['__test_db_calls'])->toBe([]);
 	});
 });
 

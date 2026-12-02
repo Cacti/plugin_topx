@@ -116,8 +116,13 @@ Every directory carries an `index.php` guard that only redirects; copy an existi
   `api_plugin_db_add_column()` from **both** install and upgrade paths; no raw `CREATE`/`ALTER`.
 - Upgrades must preserve existing source definitions. Uninstall drops both tables, so never
   document uninstall/reinstall as an upgrade path.
-- New hooks or realms added in a release must also be registered in `plugin_topx_upgrade()` so
-  in-place upgrades pick them up.
+- New hooks or realms added in a release must also be registered from `plugin_topx_upgrade()`
+  (`topx_upgrade_hooks()`, `topx_upgrade_management_realm()`) so in-place upgrades pick them up.
+  Core only calls `plugin_topx_check_config()` on install/enable, so the upgrade also runs from
+  `topx_show_tab()` and the entry points; it is guarded to run once per request.
+- Grant new realms to administrators only, and only when the realm is created; never re-grant on
+  later page loads. `db_column_exists()` caches per request, so re-check a column you just added
+  with a direct query.
 
 ## Internationalization
 
@@ -159,7 +164,10 @@ same change. Do not leave local artifacts such as `.phpunit.cache/` or `coverage
 `.github/workflows/plugin-ci-workflow.yml` installs Cacti `1.2.x` with MariaDB on `ubuntu-22.04`
 (pinned until Cacti 1.2.x's `cacti.sql` works with Ubuntu 26's MySQL client), then runs manifest
 validation, PHP lint, the `.pot` check, Pest with xdebug coverage, the patch-coverage gate and a
-real poller run whose log must be error-free. CodeQL scans JavaScript.
+real poller run whose log must be error-free. A separate `upgrade-test` job installs TopX 0.7,
+swaps in the branch and runs `tests/bin/check-upgrade.php`, which verifies the in-place upgrade
+(schema, data migration, realms, grants, hooks) against the database; extend it whenever an
+upgrade step changes. CodeQL scans JavaScript.
 
 - Pin every third-party action to a full commit SHA with a version comment, and keep them current.
 - Do not add a plugin-local `composer.json`/`composer.lock`, `.phpstan.neon` or

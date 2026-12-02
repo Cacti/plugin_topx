@@ -30,6 +30,10 @@ include_once($config['base_path'] . '/plugins/topx/includes/functions.php');
 include_once($config['base_path'] . '/plugins/topx/includes/arrays.php');
 include_once($config['base_path'] . '/plugins/topx/includes/sources.php');
 include_once($config['base_path'] . '/plugins/topx/includes/dashboard.php');
+include_once($config['base_path'] . '/plugins/topx/setup.php');
+
+// Apply a pending upgrade before this page queries the new schema.
+plugin_topx_upgrade();
 
 $topx_source_actions = [
 	1 => __('Delete', 'topx'),

@@ -116,8 +116,10 @@ function topx_setup_database(): void {
 	// precision for "strip" scaling and the divisor ladder for "/" (Divide)
 	// scaling; now final_decimals holds the places for both modes and
 	// final_number holds only the Divide ladder. Runs once, when final_decimals
-	// is first added.
-	if (!$had_decimals && db_column_exists('plugin_topx_source', 'final_decimals')) {
+	// is first added. Re-check with a direct query: db_column_exists() caches the
+	// 'missing' answer from the probe above for the rest of the request, which
+	// would skip this migration on exactly the installs that need it.
+	if (!$had_decimals && db_fetch_cell("SHOW COLUMNS FROM plugin_topx_source LIKE 'final_decimals'")) {
 		db_execute("UPDATE plugin_topx_source SET final_decimals = final_number, final_number = '' WHERE final_operation = 'strip'");
 		db_execute("UPDATE plugin_topx_source SET final_decimals = '2' WHERE final_operation = '/'");
 	}
@@ -226,28 +228,45 @@ function plugin_topx_check_config(): bool {
 
 /**
  * Plugin upgrade hook. When the recorded database version differs from the
- * INFO version, refreshes the plugin_config and plugin_realms records, prunes
- * files tombstoned in manifest.json, and re-runs the idempotent schema setup.
- * Only acts on index.php/plugins.php or topx.php page loads.
+ * INFO version, normalizes the view realm, refreshes the plugin_config record,
+ * re-runs the idempotent schema setup, provisions the management realm and
+ * prunes files tombstoned in manifest.json. Always back-registers hooks that
+ * older versions did not register. Only acts on index.php/plugins.php or TopX
+ * page loads, and at most once per request.
+ *
+ * Core only calls plugin_topx_check_config() on install/enable, and 0.7 did not
+ * register config_arrays, so on an in-place upgrade from 0.7 this also runs from
+ * topx_show_tab() (a hook 0.7 did register) and from the TopX entry points.
  *
  * @return bool|null Null when this is not a relevant page; otherwise false
  *                   after completing the upgrade checks.
+ *
+ * @global bool $topx_upgrade_checked Set once the checks ran in this request.
  */
 function plugin_topx_upgrade() {
+	global $topx_upgrade_checked;
+
 	$files = ['index.php', 'plugins.php'];
 
 	if (!in_array(get_current_page(), $files, true) && strpos(get_current_page(), 'topx') === false) {
 		return null;
 	}
 
+	if (!empty($topx_upgrade_checked)) {
+		return false;
+	}
+
+	$topx_upgrade_checked = true;
+
 	$info    = plugin_topx_version();
 	$current = $info['version'] ?? '';
 	$old     = db_fetch_cell("SELECT version FROM plugin_config WHERE directory = 'topx'");
 
 	if ($current != $old) {
-		db_execute_prepared('UPDATE plugin_realms
-			SET display = ? WHERE file = ?',
-			['Plugin TopX - View', 'topx.php']);
+		// 0.7 registered the view realm as 'topx.php,' with a different label.
+		// Re-registering matches that legacy row the way core does and rewrites
+		// its file and display name, so later lookups by 'topx.php' find it.
+		api_plugin_register_realm('topx', 'topx.php', 'Plugin TopX - View', 1);
 
 		$id = db_fetch_cell("SELECT id FROM plugin_config WHERE directory = 'topx'");
 
@@ -264,31 +283,53 @@ function plugin_topx_upgrade() {
 
 		topx_setup_database();
 
+		// Provision the management realm for installations that predate it.
+		topx_upgrade_management_realm();
+
 		topx_prune_files();
 	}
 
-	// Register the navigation hook for installations that predate it.
-	if (!db_fetch_cell("SELECT id FROM plugin_hooks WHERE name = 'topx' AND hook = 'draw_navigation_text' AND `function` = 'topx_draw_navigation_text'")) {
-		api_plugin_register_hook('topx', 'draw_navigation_text', 'topx_draw_navigation_text', 'setup.php', true);
-	}
-
-	// Make sure the management realm exists and that everyone who can already
-	// view TopX can also manage its Data Sources. Without this, administrators
-	// upgrading from a version before the management UI existed cannot reach the
-	// new page until someone grants the realm by hand.
-	topx_upgrade_management_realm();
+	topx_upgrade_hooks();
 
 	return false;
 }
 
 /**
- * Ensures the management realm exists and grants it to every user and group
- * that already holds the TopX view realm. api_plugin_register_realm() only
- * grants the admin when it first inserts a realm, so on an in-place upgrade the
- * newly added management realm would otherwise be registered but ungranted,
- * giving a "401 Permission Denied" to admins who upgraded. This reconciles the
- * grant and is idempotent (INSERT IGNORE), so it is safe to run on every
- * relevant page load. Called from plugin_topx_upgrade().
+ * Registers, enabled, any hook that older versions did not register: 0.7 only
+ * registered the two tab hooks, so without config_arrays the Console menu entry
+ * never appears and later version bumps never reach plugin_topx_upgrade(). A
+ * single lookup keeps this cheap enough for every relevant page load. Called
+ * from plugin_topx_upgrade().
+ *
+ * The 'upgrade' in the name is required: Cacti's api_plugin_valid_entrypoint()
+ * only permits api_plugin_register_hook() when the directly-calling function's
+ * name matches /(install|upgrade|setup)/i.
+ *
+ * @return void
+ */
+function topx_upgrade_hooks(): void {
+	$required = [
+		'config_arrays'        => 'topx_config_arrays',
+		'draw_navigation_text' => 'topx_draw_navigation_text',
+	];
+
+	$registered = array_column(db_fetch_assoc("SELECT hook FROM plugin_hooks WHERE name = 'topx'") ?: [], 'hook');
+
+	foreach ($required as $hook => $function) {
+		if (!in_array($hook, $registered, true)) {
+			api_plugin_register_hook('topx', $hook, $function, 'setup.php', true);
+		}
+	}
+}
+
+/**
+ * Creates the management realm when it does not exist yet and grants it to
+ * administrators only: the configured admin user plus every user and group
+ * holding the core Users/Groups realm (1). The realm is registered without
+ * core's automatic grant, which would also hand it to whichever user's page
+ * load happened to run the upgrade. Grants happen only when the realm is
+ * created, so an administrator who later revokes it is not overridden. Called
+ * from plugin_topx_upgrade() when the plugin version changes.
  *
  * The 'upgrade' in the name is required: Cacti's api_plugin_valid_entrypoint()
  * only permits api_plugin_register_realm() when the directly-calling function's
@@ -298,28 +339,34 @@ function plugin_topx_upgrade() {
  * @return void
  */
 function topx_upgrade_management_realm(): void {
+	if (db_fetch_cell("SELECT id FROM plugin_realms WHERE plugin = 'topx' AND file = 'topx_sources.php'")) {
+		return;
+	}
+
+	api_plugin_register_realm('topx', 'topx_sources.php', 'Manage TopX Data Sources', false);
+
 	$mgmt_realm = db_fetch_cell("SELECT id FROM plugin_realms WHERE plugin = 'topx' AND file = 'topx_sources.php'");
 
 	if (empty($mgmt_realm)) {
-		api_plugin_register_realm('topx', 'topx_sources.php', 'Manage TopX Data Sources', 1);
-
-		$mgmt_realm = db_fetch_cell("SELECT id FROM plugin_realms WHERE plugin = 'topx' AND file = 'topx_sources.php'");
-	}
-
-	$view_realm = db_fetch_cell("SELECT id FROM plugin_realms WHERE plugin = 'topx' AND file = 'topx.php'");
-
-	if (empty($mgmt_realm) || empty($view_realm)) {
 		return;
 	}
 
 	// Realm ids are stored offset by 100 in the user/group grant tables.
+	$realm_id = $mgmt_realm + 100;
+	$admin    = (int) read_config_option('admin_user');
+
+	if ($admin > 0) {
+		db_execute_prepared('INSERT IGNORE INTO user_auth_realm (user_id, realm_id) VALUES (?, ?)',
+			[$admin, $realm_id]);
+	}
+
 	db_execute_prepared('INSERT IGNORE INTO user_auth_realm (user_id, realm_id)
-		SELECT user_id, ? FROM user_auth_realm WHERE realm_id = ?',
-		[$mgmt_realm + 100, $view_realm + 100]);
+		SELECT user_id, ? FROM user_auth_realm WHERE realm_id = 1',
+		[$realm_id]);
 
 	db_execute_prepared('INSERT IGNORE INTO user_auth_group_realm (group_id, realm_id)
-		SELECT group_id, ? FROM user_auth_group_realm WHERE realm_id = ?',
-		[$mgmt_realm + 100, $view_realm + 100]);
+		SELECT group_id, ? FROM user_auth_group_realm WHERE realm_id = 1',
+		[$realm_id]);
 }
 
 /**
@@ -333,6 +380,10 @@ function topx_upgrade_management_realm(): void {
  */
 function topx_show_tab(): void {
 	global $config;
+
+	// 0.7 installs have no config_arrays hook yet; this tab hook is the one
+	// they do run, so it carries the upgrade until that hook is registered.
+	plugin_topx_upgrade();
 
 	if (!is_realm_allowed(1) && !api_user_realm_auth('topx.php')) {
 		return;
