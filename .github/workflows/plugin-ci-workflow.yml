@@ -54,7 +54,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php: ['8.2', '8.3', '8.4']
+        php: ['8.2', '8.3', '8.4', '8.5', '8.6']
         # Pinned to ubuntu-22.04 (temporarily): ubuntu-latest migrated to Ubuntu
         # 26, whose newer MySQL/MariaDB client forwards the long-standing stray
         # `DELIMITER //` in Cacti 1.2.x's cacti.sql to the server (ERROR 1064)
@@ -99,7 +99,7 @@ jobs:
         fetch-depth: 0
     
     - name: Install PHP ${{ matrix.php }}
-      uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+      uses: shivammathur/setup-php@e8d43d139fbfbe401c32ef3a3a32e14075f20122 # main (PHP 8.6 stable; after 2.40.0)
       with:
         php-version: ${{ matrix.php }}
         tools: composer:2.10.3
