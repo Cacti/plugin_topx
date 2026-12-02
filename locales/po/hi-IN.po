@@ -1,0 +1,321 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the PACKAGE package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: \n"
+"Report-Msgid-Bugs-To: developers@cacti.net\n"
+"POT-Creation-Date: 2026-11-05 15:53-0500\n"
+"PO-Revision-Date: 2026-11-05 16:00-0500\n"
+"Last-Translator: CIQ Inc <support@ciq.com>\n"
+"Language-Team: \n"
+"Language: hi_IN\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n==0 || n==1);\n"
+"X-Generator: Poedit 3.10\n"
+
+#: includes/arrays.php
+msgid "All"
+msgstr "所有"
+
+#: includes/arrays.php includes/dashboard.php
+msgid "Average"
+msgstr "औसत"
+
+#: includes/arrays.php
+msgid "Last Day"
+msgstr "आखिरी दिन"
+
+#: includes/arrays.php
+msgid "Last Hour"
+msgstr "अंतिम घंटा"
+
+#: includes/arrays.php
+msgid "Last Month"
+msgstr "पिछले माह"
+
+#: includes/arrays.php
+msgid "Last Week"
+msgstr "पिछले सप्ताह"
+
+#: includes/arrays.php
+msgid "Last Year"
+msgstr "पिछले साल"
+
+#: includes/arrays.php
+msgid "Normal"
+msgstr "सामान्य"
+
+#: includes/arrays.php includes/dashboard.php
+msgid "Peak"
+msgstr "चोटी"
+
+#: includes/arrays.php
+msgid "Reverse"
+msgstr "रिवर्स"
+
+#: includes/arrays.php
+msgid "Top 10"
+msgstr "सर्वोत्तम 10"
+
+#: includes/arrays.php
+msgid "Top 20"
+msgstr "शीर्ष 20"
+
+#: includes/arrays.php
+msgid "Top 5"
+msgstr "शीर्ष 5"
+
+#: includes/arrays.php
+msgid "Top 50"
+msgstr "शीर्ष 50"
+
+#: includes/dashboard.php
+msgid "0–25%"
+msgstr "0–25%"
+
+#: includes/dashboard.php
+msgid "1 Minute"
+msgstr "1 मिनट"
+
+#: includes/dashboard.php
+msgid "1 day – 1 week"
+msgstr "1 दिन – 1 सप्ताह"
+
+#: includes/dashboard.php
+msgid "1 week – 1 month"
+msgstr "1 सप्ताह – 1 महीना"
+
+#: includes/dashboard.php
+msgid "1 – 6 months"
+msgstr "1 – 6 महीने"
+
+#: includes/dashboard.php
+msgid "25–50%"
+msgstr "25-50%"
+
+#: includes/dashboard.php
+msgid "30 Seconds"
+msgstr "30 सेकंड"
+
+#: includes/dashboard.php
+msgid "5 Minutes"
+msgstr "5 मिनट"
+
+#: includes/dashboard.php
+msgid "50–75%"
+msgstr "50–75%"
+
+#: includes/dashboard.php
+msgid "75–100%"
+msgstr "75–100%"
+
+#: includes/dashboard.php
+msgid "Add a card…"
+msgstr "एक कार्ड जोड़ें…"
+
+#: includes/dashboard.php
+msgid "Add card"
+msgstr "कार्ड जोड़ें"
+
+#: includes/dashboard.php
+msgid "Average and Peak"
+msgstr "औसत और शिखर"
+
+#: includes/dashboard.php
+msgid "Catalogue Summary"
+msgstr "सूची सारांश"
+
+#: includes/dashboard.php
+msgid "Count"
+msgstr "गिनती करना"
+
+#: includes/dashboard.php
+msgid "Data Source"
+msgstr "डेटा स्रोत"
+
+#: includes/dashboard.php
+msgid "Data Sources"
+msgstr "डेटा स्रोत"
+
+#: includes/dashboard.php
+msgid "Drag to reorder card"
+msgstr "कार्ड को पुनः व्यवस्थित करने के लिए खींचें"
+
+#: includes/dashboard.php
+msgid "Drilldown"
+msgstr "ड्रिल द्वारा छेद बनाएं"
+
+#: includes/dashboard.php
+msgid "Hosts"
+msgstr "मेजबान"
+
+#: includes/dashboard.php
+msgid "How the selected data sources spread across value bands, measured against the highest value (100% = the peak)."
+msgstr "चयनित डेटा स्रोत मूल्य श्रेणियों में किस प्रकार फैले हुए हैं, इसे उच्चतम मूल्य (100% = शिखर) के सापेक्ष मापा जाता है।"
+
+#: includes/dashboard.php
+msgid "Invalid refresh interval."
+msgstr "अमान्य रीफ्रेश अंतराल।"
+
+#: includes/dashboard.php
+msgid "Invalid request. Please try again."
+msgstr "अमान्य अनुरोध!!! कृपया पुनः प्रयास करें।"
+
+#: includes/dashboard.php
+msgid "No"
+msgstr "नहीं"
+
+#: includes/dashboard.php
+msgid "No Refresh"
+msgstr "कोई रीफ़्रेश नहीं"
+
+#: includes/dashboard.php
+msgid "No TopX data sources are available yet. Enable DS Stats and poll some data first."
+msgstr "अभी तक कोई TopX डेटा स्रोत उपलब्ध नहीं है। कृपया पहले DS Stats को सक्षम करें और कुछ डेटा का सर्वेक्षण करें।"
+
+#: includes/dashboard.php
+msgid "No data for this source over the selected timespan."
+msgstr "चयनित समयावधि के दौरान इस स्रोत से कोई डेटा प्राप्त नहीं हुआ।"
+
+#: includes/dashboard.php
+msgid "No data source selected."
+msgstr "कोई डेटा स्रोत चयनित नहीं है।"
+
+#: includes/dashboard.php
+msgid "No data sources are available yet."
+msgstr "अभी तक कोई डेटा स्रोत उपलब्ध नहीं है।"
+
+#: includes/dashboard.php
+msgid "No data to chart yet."
+msgstr "अभी तक चार्ट बनाने के लिए कोई डेटा उपलब्ध नहीं है।"
+
+#: includes/dashboard.php
+msgid "No host uptime data sources were found."
+msgstr "होस्ट अपटाइम डेटा के कोई स्रोत नहीं मिले।"
+
+#: includes/dashboard.php
+msgid "Open drilldown"
+msgstr "ओपन ड्रिलडाउन"
+
+#: includes/dashboard.php
+msgid "Open in a dialog"
+msgstr "संवाद बॉक्स में खोलें"
+
+#: includes/dashboard.php
+msgid "Order"
+msgstr "ऑर्डर"
+
+#: includes/dashboard.php
+msgid "Over 6 months"
+msgstr "6 महीने से अधिक"
+
+#: includes/dashboard.php
+msgid "Overview"
+msgstr "अवलोकन"
+
+#: includes/dashboard.php
+#, php-format
+msgid "Please enable and configure %sDS Stats%s to use TopX."
+msgstr "कृपया TopX का उपयोग करने के लिए %sDS Stats%s को सक्षम और कॉन्फ़िगर करें।"
+
+#: includes/dashboard.php
+msgid "Ranking Chart"
+msgstr "रैंकिंग चार्ट"
+
+#: includes/dashboard.php
+msgid "Rankings"
+msgstr "रैंकिंग"
+
+#: includes/dashboard.php
+msgid "Records"
+msgstr "अभिलेख"
+
+#: includes/dashboard.php
+msgid "Refresh"
+msgstr "ताज़ा करना"
+
+#: includes/dashboard.php
+msgid "Remove from page"
+msgstr "पृष्ठ से हटाएँ"
+
+#: includes/dashboard.php
+msgid "Show less"
+msgstr "कम दिखाएँ"
+
+#: includes/dashboard.php
+msgid "Show more"
+msgstr "और दिखाएँ"
+
+#: includes/dashboard.php
+msgid "Source Distribution"
+msgstr "स्रोत वितरण"
+
+#: includes/dashboard.php
+msgid "Source Types"
+msgstr "स्रोत प्रकार"
+
+#: includes/dashboard.php
+msgid "Summary"
+msgstr "सारांश"
+
+#: includes/dashboard.php
+msgid "Supported"
+msgstr "का समर्थन किया"
+
+#: includes/dashboard.php
+msgid "This dashboard has too many cards to save its layout."
+msgstr "इस डैशबोर्ड में इतने सारे कार्ड हैं कि इसका लेआउट सहेजना संभव नहीं है।"
+
+#: includes/dashboard.php
+msgid "Timespan"
+msgstr "समय अवधि"
+
+#: includes/dashboard.php
+msgid "Unknown card."
+msgstr "अज्ञात कार्ड।"
+
+#: includes/dashboard.php
+msgid "Unsupported"
+msgstr "असमर्थित"
+
+#: includes/dashboard.php
+msgid "Up to 1 day"
+msgstr "अधिकतम 1 दिन"
+
+#: includes/dashboard.php
+msgid "Uptime by Host"
+msgstr "होस्ट द्वारा अपटाइम"
+
+#: includes/dashboard.php
+msgid "Value"
+msgstr "मूल्य"
+
+#: includes/dashboard.php
+#, no-php-format
+msgid "Values by % of Peak"
+msgstr "% of शिखर द्वारा मान"
+
+#: includes/dashboard.php
+msgid "What"
+msgstr "क्या"
+
+#: includes/dashboard.php
+msgid "Yes"
+msgstr "हाँ"
+
+#: setup.php
+msgid "TopX"
+msgstr "टॉपएक्स"
+
+#: setup.php
+msgid "TopX Data Source"
+msgstr "टॉपएक्स डेटा स्रोत"
+
+#: setup.php
+msgid "TopX Overview"
+msgstr "टॉपएक्स अवलोकन"

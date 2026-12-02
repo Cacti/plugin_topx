@@ -1,0 +1,279 @@
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ |                                                                         |
+ | This program is free software; you can redistribute it and/or           |
+ | modify it under the terms of the GNU General Public License             |
+ | as published by the Free Software Foundation; either version 2          |
+ | of the License, or (at your option) any later version.                  |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDtool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+*/
+
+/*
+ * UPS Dashboard (per-UPS drilldown). The card grid, bullet charts, tables and
+ * graph panels are theme-adaptive: colours are derived from the surrounding
+ * text colour via color-mix(currentColor ...) so the same rules read correctly
+ * on every Cacti theme, with the per-theme css/<theme>.css files tuning accents.
+ * Severity accents (up/recovering/down) use fixed, theme-independent colours.
+ */
+
+.topxDashboard {
+	color: #1b6ca8;
+	/* Bind the shared card chrome (include/css/cards.css) and chart-widget
+	   primitives (include/css/card-widgets.css) to topx's theme. Everything
+	   derives from currentColor so the dashboard follows every Cacti theme; the
+	   grids are eight columns wide. The palette is applied to the grid and the
+	   maximize dialog (reparented under <body> by jQuery UI) as well. */
+}
+
+/* The .ccToolbar above the grid is a sibling of #topx_dashboard, not a child, so
+   bind the shared palette to it here as well; otherwise .ccToolbarLabel/.ccAdd
+   fall back to the light-theme #23362f default and render dark green on dark
+   themes such as deepness. */
+.ccToolbar,
+#topx_dashboard.ccGrid,
+#topx_dashboard_dialog {
+	--cc-cols: 8;
+	--cc-card: transparent;
+	--cc-text: currentColor;
+	--cc-border: color-mix(in srgb, currentColor 18%, transparent);
+	--cc-header-bg: color-mix(in srgb, currentColor 9%, transparent);
+}
+
+/* Narrow the grid before cards get cramped; clamp the shared .ccW* spans to the
+   reduced column count so they stack instead of creating implicit columns. */
+@media (max-width: 1200px) {
+	#topx_dashboard.ccGrid {
+		--cc-cols: 4;
+	}
+
+	#topx_dashboard.ccGrid .ccW5,
+	#topx_dashboard.ccGrid .ccW6,
+	#topx_dashboard.ccGrid .ccW7,
+	#topx_dashboard.ccGrid .ccW8 {
+		grid-column: 1 / -1;
+	}
+}
+
+@media (max-width: 760px) {
+	#topx_dashboard.ccGrid {
+		--cc-cols: 1;
+		gap: 10px;
+	}
+
+	#topx_dashboard.ccGrid > .ccCard {
+		grid-column: 1 / -1;
+	}
+}
+
+/* UPS + timespan + add-card + refresh toolbar above the grid. */.topxDashUps,
+.topxDashTimespan,
+.topxDashRefreshInterval {
+	box-sizing: border-box;
+	padding: 4px 8px;
+	border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+	border-radius: 7px;
+	background: color-mix(in srgb, currentColor 4%, transparent);
+	color: inherit;
+	font-size: 12px;
+}
+
+/* The Edit/Add Rule link is themed by Cacti's jQuery UI button classes
+   (ui-button ui-state-active); only the toolbar alignment is set here. */
+.topxDashEdit {
+	text-decoration: none;
+	white-space: nowrap;
+}
+
+/* Live preview below the Data Source editor: cards stacked full-width,
+   independent of the dashboard's draggable columnar layout. */
+.topxPreviewStack {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+}
+
+.topxPreviewCard {
+	padding: 10px 12px;
+	border: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+	border-radius: 8px;
+}
+
+.topxPreviewCardTitle {
+	margin: 0 0 8px;
+	font-size: 13px;
+	font-weight: 600;
+}
+
+.topxDashSaveStatus {
+	flex: 0 1 100%;
+	font-size: 12px;
+}
+
+/* The 8-column card grid; each card spans a number of columns via a span class. */
+
+/* Header severity accents: a translucent colour wash keeps strength consistent
+   across light and dark surfaces. */
+
+/* Key/value and data tables inside cards. */
+.topxDashTable {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 12px;
+}
+
+.topxDashTable th,
+.topxDashTable td {
+	padding: 6px 8px;
+	text-align: left;
+	vertical-align: middle;
+	overflow-wrap: anywhere;
+}
+
+.topxDashTable tbody tr + tr > th,
+.topxDashTable tbody tr + tr > td {
+	border-top: 1px solid color-mix(in srgb, currentColor 9%, transparent);
+}
+
+.topxDashKv th {
+	width: 44%;
+	font-weight: normal;
+	color: color-mix(in srgb, currentColor 72%, transparent);
+}
+
+.topxDashKv td { font-weight: 600; }
+
+/* Status line + pill. */
+.topxDashStatus {
+	margin-bottom: 8px;
+}
+
+/* Graph cards: a Cacti graph image sized to the card. */
+.topxDashGraph {
+	display: flex;
+	justify-content: center;
+}
+
+.topxDashGraphImg {
+	max-width: 100%;
+	height: auto;
+}
+
+/*
+ * Min / avg / max bullet chart. The track is 0..scale; a translucent band spans
+ * min..max; a strong marker sits at the current value. Matches the thold /
+ * mactrack / hmib bullet visuals.
+ */
+
+/*
+ * Semicircular SVG gauge, one per card, mirroring the hmib CPU/memory/swap
+ * gauges: a 0..scale track, a current-value sweep tinted by severity, faint
+ * min/max ticks over the selected timespan, and the value centred in the dial.
+ */
+.topxGaugeGrid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+	gap: 10px;
+	align-items: start;
+}
+
+.topxGaugeCell {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+}
+
+.topxGaugeCellLabel {
+	font-size: 12px;
+	font-weight: 600;
+	text-align: center;
+}
+
+/* Per-UPS drilldown action glyph in the UPSes list and the fleet table. */
+.topxDashGlyph {
+	color: #2ecc71;
+	text-decoration: none;
+}
+
+.topxDashGlyph:hover,
+.topxDashGlyph:focus-visible {
+	color: #27ae60;
+}
+
+/* The maximize dialog body. */
+
+/* Fleet (high-level) Dashboard: stat tiles and the status stacked bar. */
+
+.topxDashNum {
+	text-align: right;
+	white-space: nowrap;
+}
+
+.topxDashTable td.topxDashNum,
+.topxDashTable th.topxDashNum {
+	text-align: right;
+	white-space: nowrap;
+}
+
+/* Centred columns, such as the status pill. Must outrank
+   ".topxDashTable th, .topxDashTable td { text-align: left }". */
+.topxDashTable td.topxDashCenter,
+.topxDashTable th.topxDashCenter {
+	text-align: center;
+}
+
+/* Sortable column headers (same behaviour as the HMIB dashboards): click or
+   press Enter/Space to sort; the arrow shows the active direction. */
+.topxDashTable th.topxDashSortable {
+	cursor: pointer;
+	user-select: none;
+}
+
+.topxDashTable th.topxDashSortable:hover {
+	background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.topxDashTable th.topxDashSortable::after {
+	content: '\2195';
+	margin-left: 5px;
+	opacity: 0.4;
+	font-size: 10px;
+}
+
+.topxDashTable th.topxDashSortAsc::after  { content: '\2191'; opacity: 0.9; }
+.topxDashTable th.topxDashSortDesc::after { content: '\2193'; opacity: 0.9; }
+
+/* Fleet total row under the UPSes table. */
+.topxDashTotalRow > td {
+	border-top: 2px solid color-mix(in srgb, currentColor 22%, transparent);
+	font-weight: 600;
+}
+
+.topxDashNote {
+	margin: 8px 0 0;
+	text-align: center;
+	font-size: 11px;
+	color: color-mix(in srgb, currentColor 65%, transparent);
+}
+
+/* billboard.js chart cards (drilldown Ranking Chart, overview Uptime by Host) */
+.topx-bb-chart {
+	width: 100%;
+	min-height: 240px;
+}
+
+.topx-bb-chart svg {
+	width: 100%;
+}
+
+.bb line.topx-avg-line,
+.topx-avg-line line {
+	stroke: #eb4d4b;
+	stroke-dasharray: 4 3;
+}
+
+.topx-avg-line text {
+	fill: #eb4d4b;
+}

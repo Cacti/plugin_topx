@@ -1,0 +1,321 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the PACKAGE package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: \n"
+"Report-Msgid-Bugs-To: developers@cacti.net\n"
+"POT-Creation-Date: 2026-11-05 15:53-0500\n"
+"PO-Revision-Date: 2026-11-05 15:59-0500\n"
+"Last-Translator: CIQ Inc <support@ciq.com>\n"
+"Language-Team: Spanish <http://translate.cacti.net/projects/cacti/audit/es/>\n"
+"Language: es_ES\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=n != 1;\n"
+"X-Generator: Poedit 3.10\n"
+
+#: includes/arrays.php
+msgid "All"
+msgstr "Todos"
+
+#: includes/arrays.php includes/dashboard.php
+msgid "Average"
+msgstr "Promedio"
+
+#: includes/arrays.php
+msgid "Last Day"
+msgstr "Último día"
+
+#: includes/arrays.php
+msgid "Last Hour"
+msgstr "Ultima Hora"
+
+#: includes/arrays.php
+msgid "Last Month"
+msgstr "Mes Pasado"
+
+#: includes/arrays.php
+msgid "Last Week"
+msgstr "Semana Pasada"
+
+#: includes/arrays.php
+msgid "Last Year"
+msgstr "El año pasado"
+
+#: includes/arrays.php
+msgid "Normal"
+msgstr "Normal"
+
+#: includes/arrays.php includes/dashboard.php
+msgid "Peak"
+msgstr "Pico"
+
+#: includes/arrays.php
+msgid "Reverse"
+msgstr "Retroceder"
+
+#: includes/arrays.php
+msgid "Top 10"
+msgstr "Top 10"
+
+#: includes/arrays.php
+msgid "Top 20"
+msgstr "Top 20"
+
+#: includes/arrays.php
+msgid "Top 5"
+msgstr "Top 5"
+
+#: includes/arrays.php
+msgid "Top 50"
+msgstr "Los 50 mejores"
+
+#: includes/dashboard.php
+msgid "0–25%"
+msgstr "0–25%"
+
+#: includes/dashboard.php
+msgid "1 Minute"
+msgstr "1 minuto"
+
+#: includes/dashboard.php
+msgid "1 day – 1 week"
+msgstr "1 día – 1 semana"
+
+#: includes/dashboard.php
+msgid "1 week – 1 month"
+msgstr "1 semana – 1 mes"
+
+#: includes/dashboard.php
+msgid "1 – 6 months"
+msgstr "1 – 6 meses"
+
+#: includes/dashboard.php
+msgid "25–50%"
+msgstr "25–50%"
+
+#: includes/dashboard.php
+msgid "30 Seconds"
+msgstr "30 segundos"
+
+#: includes/dashboard.php
+msgid "5 Minutes"
+msgstr "5 minutos"
+
+#: includes/dashboard.php
+msgid "50–75%"
+msgstr "50–75%"
+
+#: includes/dashboard.php
+msgid "75–100%"
+msgstr "75–100%"
+
+#: includes/dashboard.php
+msgid "Add a card…"
+msgstr "Añade una tarjeta…"
+
+#: includes/dashboard.php
+msgid "Add card"
+msgstr "Añadir tarjeta"
+
+#: includes/dashboard.php
+msgid "Average and Peak"
+msgstr "Promedio y pico"
+
+#: includes/dashboard.php
+msgid "Catalogue Summary"
+msgstr "Resumen del catálogo"
+
+#: includes/dashboard.php
+msgid "Count"
+msgstr "Contar"
+
+#: includes/dashboard.php
+msgid "Data Source"
+msgstr "Origen de datos"
+
+#: includes/dashboard.php
+msgid "Data Sources"
+msgstr "Fuentes de datos"
+
+#: includes/dashboard.php
+msgid "Drag to reorder card"
+msgstr "Arrastra para reordenar la tarjeta"
+
+#: includes/dashboard.php
+msgid "Drilldown"
+msgstr "Drilldown"
+
+#: includes/dashboard.php
+msgid "Hosts"
+msgstr "Servidores"
+
+#: includes/dashboard.php
+msgid "How the selected data sources spread across value bands, measured against the highest value (100% = the peak)."
+msgstr "Cómo se distribuyen las fuentes de datos seleccionadas en diferentes rangos de valores, medido en relación con el valor más alto (100 % = el pico)."
+
+#: includes/dashboard.php
+msgid "Invalid refresh interval."
+msgstr "Intervalo de actualización no válido."
+
+#: includes/dashboard.php
+msgid "Invalid request. Please try again."
+msgstr "Solicitud no válida. Por favor, inténtelo de nuevo."
+
+#: includes/dashboard.php
+msgid "No"
+msgstr "No"
+
+#: includes/dashboard.php
+msgid "No Refresh"
+msgstr "Sin actualización"
+
+#: includes/dashboard.php
+msgid "No TopX data sources are available yet. Enable DS Stats and poll some data first."
+msgstr "Aún no hay fuentes de datos TopX disponibles. Habilite DS Stats y consulte algunos datos primero."
+
+#: includes/dashboard.php
+msgid "No data for this source over the selected timespan."
+msgstr "No hay datos disponibles para esta fuente durante el período de tiempo seleccionado."
+
+#: includes/dashboard.php
+msgid "No data source selected."
+msgstr "No se ha seleccionado ninguna fuente de datos."
+
+#: includes/dashboard.php
+msgid "No data sources are available yet."
+msgstr "Aún no hay fuentes de datos disponibles."
+
+#: includes/dashboard.php
+msgid "No data to chart yet."
+msgstr "Aún no hay datos para graficar."
+
+#: includes/dashboard.php
+msgid "No host uptime data sources were found."
+msgstr "No se encontraron fuentes de datos sobre el tiempo de actividad del host."
+
+#: includes/dashboard.php
+msgid "Open drilldown"
+msgstr "Abrir desglose"
+
+#: includes/dashboard.php
+msgid "Open in a dialog"
+msgstr "Abrir en un diálogo"
+
+#: includes/dashboard.php
+msgid "Order"
+msgstr "Orden"
+
+#: includes/dashboard.php
+msgid "Over 6 months"
+msgstr "Más de 6 meses"
+
+#: includes/dashboard.php
+msgid "Overview"
+msgstr "Resumen"
+
+#: includes/dashboard.php
+#, php-format
+msgid "Please enable and configure %sDS Stats%s to use TopX."
+msgstr "Por favor, habilite y configure %sDS Stats%s para usar TopX."
+
+#: includes/dashboard.php
+msgid "Ranking Chart"
+msgstr "Tabla de clasificación"
+
+#: includes/dashboard.php
+msgid "Rankings"
+msgstr "Clasificaciones"
+
+#: includes/dashboard.php
+msgid "Records"
+msgstr "Registros"
+
+#: includes/dashboard.php
+msgid "Refresh"
+msgstr "Refrescar"
+
+#: includes/dashboard.php
+msgid "Remove from page"
+msgstr "Eliminar de la página"
+
+#: includes/dashboard.php
+msgid "Show less"
+msgstr "Mostrar menos"
+
+#: includes/dashboard.php
+msgid "Show more"
+msgstr "Mostrar más"
+
+#: includes/dashboard.php
+msgid "Source Distribution"
+msgstr "Distribución de la fuente"
+
+#: includes/dashboard.php
+msgid "Source Types"
+msgstr "Tipos de fuentes"
+
+#: includes/dashboard.php
+msgid "Summary"
+msgstr "Resumen"
+
+#: includes/dashboard.php
+msgid "Supported"
+msgstr "Compatible"
+
+#: includes/dashboard.php
+msgid "This dashboard has too many cards to save its layout."
+msgstr "Este panel de control tiene demasiadas tarjetas para guardar su diseño."
+
+#: includes/dashboard.php
+msgid "Timespan"
+msgstr "Espacio de tiempo"
+
+#: includes/dashboard.php
+msgid "Unknown card."
+msgstr "Tarjeta desconocida."
+
+#: includes/dashboard.php
+msgid "Unsupported"
+msgstr "No soportado"
+
+#: includes/dashboard.php
+msgid "Up to 1 day"
+msgstr "Hasta 1 día"
+
+#: includes/dashboard.php
+msgid "Uptime by Host"
+msgstr "Tiempo de actividad del host"
+
+#: includes/dashboard.php
+msgid "Value"
+msgstr "Valor"
+
+#: includes/dashboard.php
+#, no-php-format
+msgid "Values by % of Peak"
+msgstr "Valores por % of Pico"
+
+#: includes/dashboard.php
+msgid "What"
+msgstr "Qué"
+
+#: includes/dashboard.php
+msgid "Yes"
+msgstr "Sí"
+
+#: setup.php
+msgid "TopX"
+msgstr "TopX"
+
+#: setup.php
+msgid "TopX Data Source"
+msgstr "Fuente de datos TopX"
+
+#: setup.php
+msgid "TopX Overview"
+msgstr "Resumen de TopX"

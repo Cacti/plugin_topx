@@ -1,0 +1,321 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the PACKAGE package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: \n"
+"Report-Msgid-Bugs-To: developers@cacti.net\n"
+"POT-Creation-Date: 2026-11-05 15:53-0500\n"
+"PO-Revision-Date: 2026-11-05 16:03-0500\n"
+"Last-Translator: CIQ Inc <support@ciq.com>\n"
+"Language-Team: Chinese (Traditional) <http://translate.cacti.net/projects/cacti/audit/zh_Hant/>\n"
+"Language: zh_TW\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+"X-Generator: Poedit 3.10\n"
+
+#: includes/arrays.php
+msgid "All"
+msgstr "全部"
+
+#: includes/arrays.php includes/dashboard.php
+msgid "Average"
+msgstr "平均"
+
+#: includes/arrays.php
+msgid "Last Day"
+msgstr "最後一天"
+
+#: includes/arrays.php
+msgid "Last Hour"
+msgstr "前1小時"
+
+#: includes/arrays.php
+msgid "Last Month"
+msgstr "上個月"
+
+#: includes/arrays.php
+msgid "Last Week"
+msgstr "上週"
+
+#: includes/arrays.php
+msgid "Last Year"
+msgstr "去年"
+
+#: includes/arrays.php
+msgid "Normal"
+msgstr "一般"
+
+#: includes/arrays.php includes/dashboard.php
+msgid "Peak"
+msgstr "峰值"
+
+#: includes/arrays.php
+msgid "Reverse"
+msgstr "反轉"
+
+#: includes/arrays.php
+msgid "Top 10"
+msgstr "Top 10"
+
+#: includes/arrays.php
+msgid "Top 20"
+msgstr "前20名"
+
+#: includes/arrays.php
+msgid "Top 5"
+msgstr "前五名"
+
+#: includes/arrays.php
+msgid "Top 50"
+msgstr "前50名"
+
+#: includes/dashboard.php
+msgid "0–25%"
+msgstr "0-25%"
+
+#: includes/dashboard.php
+msgid "1 Minute"
+msgstr "1 分鐘"
+
+#: includes/dashboard.php
+msgid "1 day – 1 week"
+msgstr "1天 – 1週"
+
+#: includes/dashboard.php
+msgid "1 week – 1 month"
+msgstr "1週至1個月"
+
+#: includes/dashboard.php
+msgid "1 – 6 months"
+msgstr "1-6個月"
+
+#: includes/dashboard.php
+msgid "25–50%"
+msgstr "25%–50%"
+
+#: includes/dashboard.php
+msgid "30 Seconds"
+msgstr "30 秒"
+
+#: includes/dashboard.php
+msgid "5 Minutes"
+msgstr "5分鐘"
+
+#: includes/dashboard.php
+msgid "50–75%"
+msgstr "50-75%"
+
+#: includes/dashboard.php
+msgid "75–100%"
+msgstr "75-100%"
+
+#: includes/dashboard.php
+msgid "Add a card…"
+msgstr "加一張卡片…"
+
+#: includes/dashboard.php
+msgid "Add card"
+msgstr "添加卡片"
+
+#: includes/dashboard.php
+msgid "Average and Peak"
+msgstr "平均值和峰值"
+
+#: includes/dashboard.php
+msgid "Catalogue Summary"
+msgstr "目錄概要"
+
+#: includes/dashboard.php
+msgid "Count"
+msgstr "計數"
+
+#: includes/dashboard.php
+msgid "Data Source"
+msgstr "資料來源"
+
+#: includes/dashboard.php
+msgid "Data Sources"
+msgstr "資料來源"
+
+#: includes/dashboard.php
+msgid "Drag to reorder card"
+msgstr "拖曳以重新排列卡片順序"
+
+#: includes/dashboard.php
+msgid "Drilldown"
+msgstr "細部分類"
+
+#: includes/dashboard.php
+msgid "Hosts"
+msgstr "主機"
+
+#: includes/dashboard.php
+msgid "How the selected data sources spread across value bands, measured against the highest value (100% = the peak)."
+msgstr "所選資料來源在各個值範圍內的分佈情況，以最高值（100% = 峰值）為基準進行衡量。"
+
+#: includes/dashboard.php
+msgid "Invalid refresh interval."
+msgstr "刷新間隔無效。"
+
+#: includes/dashboard.php
+msgid "Invalid request. Please try again."
+msgstr "請求無效，請重試。"
+
+#: includes/dashboard.php
+msgid "No"
+msgstr "否"
+
+#: includes/dashboard.php
+msgid "No Refresh"
+msgstr "無需刷新"
+
+#: includes/dashboard.php
+msgid "No TopX data sources are available yet. Enable DS Stats and poll some data first."
+msgstr "目前尚無 TopX 資料來源。請先啟用 DS Stats 並輪詢一些資料。"
+
+#: includes/dashboard.php
+msgid "No data for this source over the selected timespan."
+msgstr "在所選時間範圍內，此資料來源沒有資料。"
+
+#: includes/dashboard.php
+msgid "No data source selected."
+msgstr "未選擇資料來源。"
+
+#: includes/dashboard.php
+msgid "No data sources are available yet."
+msgstr "目前尚無數據來源。"
+
+#: includes/dashboard.php
+msgid "No data to chart yet."
+msgstr "暫無數據可供繪製圖表。"
+
+#: includes/dashboard.php
+msgid "No host uptime data sources were found."
+msgstr "未找到主機運行時間資料來源。"
+
+#: includes/dashboard.php
+msgid "Open drilldown"
+msgstr "打開鑽取"
+
+#: includes/dashboard.php
+msgid "Open in a dialog"
+msgstr "在對話方塊中開啟"
+
+#: includes/dashboard.php
+msgid "Order"
+msgstr "訂單"
+
+#: includes/dashboard.php
+msgid "Over 6 months"
+msgstr "超過6個月"
+
+#: includes/dashboard.php
+msgid "Overview"
+msgstr "總覽"
+
+#: includes/dashboard.php
+#, php-format
+msgid "Please enable and configure %sDS Stats%s to use TopX."
+msgstr "請啟用並配置 %sDS Stats%s 以使用 TopX。"
+
+#: includes/dashboard.php
+msgid "Ranking Chart"
+msgstr "排名表"
+
+#: includes/dashboard.php
+msgid "Rankings"
+msgstr "網站排名"
+
+#: includes/dashboard.php
+msgid "Records"
+msgstr "記錄"
+
+#: includes/dashboard.php
+msgid "Refresh"
+msgstr "重新整理"
+
+#: includes/dashboard.php
+msgid "Remove from page"
+msgstr "從頁面中移除"
+
+#: includes/dashboard.php
+msgid "Show less"
+msgstr "顯示部分"
+
+#: includes/dashboard.php
+msgid "Show more"
+msgstr "顯示更多"
+
+#: includes/dashboard.php
+msgid "Source Distribution"
+msgstr "來源分佈"
+
+#: includes/dashboard.php
+msgid "Source Types"
+msgstr "來源類型"
+
+#: includes/dashboard.php
+msgid "Summary"
+msgstr "概要"
+
+#: includes/dashboard.php
+msgid "Supported"
+msgstr "不支援您的瀏覽器 ！"
+
+#: includes/dashboard.php
+msgid "This dashboard has too many cards to save its layout."
+msgstr "此儀錶闆卡片過多，無法儲存版面。"
+
+#: includes/dashboard.php
+msgid "Timespan"
+msgstr "時間範圍"
+
+#: includes/dashboard.php
+msgid "Unknown card."
+msgstr "未知卡。"
+
+#: includes/dashboard.php
+msgid "Unsupported"
+msgstr "不支援的"
+
+#: includes/dashboard.php
+msgid "Up to 1 day"
+msgstr "最多 1 天"
+
+#: includes/dashboard.php
+msgid "Uptime by Host"
+msgstr "主機正常運作時間"
+
+#: includes/dashboard.php
+msgid "Value"
+msgstr "值"
+
+#: includes/dashboard.php
+#, no-php-format
+msgid "Values by % of Peak"
+msgstr "峰值值由 % of 決定"
+
+#: includes/dashboard.php
+msgid "What"
+msgstr "什麼"
+
+#: includes/dashboard.php
+msgid "Yes"
+msgstr "是"
+
+#: setup.php
+msgid "TopX"
+msgstr "TopX"
+
+#: setup.php
+msgid "TopX Data Source"
+msgstr "TopX 資料來源"
+
+#: setup.php
+msgid "TopX Overview"
+msgstr "TopX 概覽"

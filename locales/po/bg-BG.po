@@ -1,0 +1,321 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the PACKAGE package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: \n"
+"Report-Msgid-Bugs-To: developers@cacti.net\n"
+"POT-Creation-Date: 2026-11-05 15:53-0500\n"
+"PO-Revision-Date: 2026-11-05 15:58-0500\n"
+"Last-Translator: CIQ Inc <support@ciq.com>\n"
+"Language-Team: \n"
+"Language: bg_BG\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"X-Generator: Poedit 3.10\n"
+
+#: includes/arrays.php
+msgid "All"
+msgstr "Всички"
+
+#: includes/arrays.php includes/dashboard.php
+msgid "Average"
+msgstr "Средно"
+
+#: includes/arrays.php
+msgid "Last Day"
+msgstr "Последен ден"
+
+#: includes/arrays.php
+msgid "Last Hour"
+msgstr "Последен час"
+
+#: includes/arrays.php
+msgid "Last Month"
+msgstr "Последен Месец"
+
+#: includes/arrays.php
+msgid "Last Week"
+msgstr "Миналата седмица"
+
+#: includes/arrays.php
+msgid "Last Year"
+msgstr "Миналата година"
+
+#: includes/arrays.php
+msgid "Normal"
+msgstr "Нормално"
+
+#: includes/arrays.php includes/dashboard.php
+msgid "Peak"
+msgstr "Връх"
+
+#: includes/arrays.php
+msgid "Reverse"
+msgstr "Обратен"
+
+#: includes/arrays.php
+msgid "Top 10"
+msgstr "Топ 10"
+
+#: includes/arrays.php
+msgid "Top 20"
+msgstr "Топ 20"
+
+#: includes/arrays.php
+msgid "Top 5"
+msgstr "Топ 5"
+
+#: includes/arrays.php
+msgid "Top 50"
+msgstr "Топ 50"
+
+#: includes/dashboard.php
+msgid "0–25%"
+msgstr "0–25%"
+
+#: includes/dashboard.php
+msgid "1 Minute"
+msgstr "1 минута"
+
+#: includes/dashboard.php
+msgid "1 day – 1 week"
+msgstr "1 ден – 1 седмица"
+
+#: includes/dashboard.php
+msgid "1 week – 1 month"
+msgstr "1 седмица – 1 месец"
+
+#: includes/dashboard.php
+msgid "1 – 6 months"
+msgstr "1 – 6 месеца"
+
+#: includes/dashboard.php
+msgid "25–50%"
+msgstr "25–50%"
+
+#: includes/dashboard.php
+msgid "30 Seconds"
+msgstr "30 секунди"
+
+#: includes/dashboard.php
+msgid "5 Minutes"
+msgstr "5 минути"
+
+#: includes/dashboard.php
+msgid "50–75%"
+msgstr "50–75%"
+
+#: includes/dashboard.php
+msgid "75–100%"
+msgstr "75–100%"
+
+#: includes/dashboard.php
+msgid "Add a card…"
+msgstr "Добавяне на карта…"
+
+#: includes/dashboard.php
+msgid "Add card"
+msgstr "Добавяне на карта"
+
+#: includes/dashboard.php
+msgid "Average and Peak"
+msgstr "Средно и пиково"
+
+#: includes/dashboard.php
+msgid "Catalogue Summary"
+msgstr "Резюме на каталога"
+
+#: includes/dashboard.php
+msgid "Count"
+msgstr "Брой"
+
+#: includes/dashboard.php
+msgid "Data Source"
+msgstr "Източник на данни"
+
+#: includes/dashboard.php
+msgid "Data Sources"
+msgstr "Източници на данни"
+
+#: includes/dashboard.php
+msgid "Drag to reorder card"
+msgstr "Плъзнете, за да пренаредите картата"
+
+#: includes/dashboard.php
+msgid "Drilldown"
+msgstr "Детайлно проучване"
+
+#: includes/dashboard.php
+msgid "Hosts"
+msgstr "Домакини"
+
+#: includes/dashboard.php
+msgid "How the selected data sources spread across value bands, measured against the highest value (100% = the peak)."
+msgstr "Как избраните източници на данни се разпределят в диапазоните на стойностите, измерени спрямо най-високата стойност (100% = пикът)."
+
+#: includes/dashboard.php
+msgid "Invalid refresh interval."
+msgstr "Невалиден интервал на опресняване."
+
+#: includes/dashboard.php
+msgid "Invalid request. Please try again."
+msgstr "Невалидна заявка. Моля, опитайте отново."
+
+#: includes/dashboard.php
+msgid "No"
+msgstr "Не"
+
+#: includes/dashboard.php
+msgid "No Refresh"
+msgstr "Без обновяване"
+
+#: includes/dashboard.php
+msgid "No TopX data sources are available yet. Enable DS Stats and poll some data first."
+msgstr "Все още няма налични източници на данни от TopX. Активирайте DS Stats и първо проверете някои данни."
+
+#: includes/dashboard.php
+msgid "No data for this source over the selected timespan."
+msgstr "Няма данни за този източник за избрания период от време."
+
+#: includes/dashboard.php
+msgid "No data source selected."
+msgstr "Не е избран източник на данни."
+
+#: includes/dashboard.php
+msgid "No data sources are available yet."
+msgstr "Все още няма налични източници на данни."
+
+#: includes/dashboard.php
+msgid "No data to chart yet."
+msgstr "Все още няма данни за графика."
+
+#: includes/dashboard.php
+msgid "No host uptime data sources were found."
+msgstr "Не бяха намерени източници на данни за работоспособността на хоста."
+
+#: includes/dashboard.php
+msgid "Open drilldown"
+msgstr "Отвори детайлизиране"
+
+#: includes/dashboard.php
+msgid "Open in a dialog"
+msgstr "Отваряне в диалогов прозорец"
+
+#: includes/dashboard.php
+msgid "Order"
+msgstr "Поръчка"
+
+#: includes/dashboard.php
+msgid "Over 6 months"
+msgstr "Над 6 месеца"
+
+#: includes/dashboard.php
+msgid "Overview"
+msgstr "Преглед"
+
+#: includes/dashboard.php
+#, php-format
+msgid "Please enable and configure %sDS Stats%s to use TopX."
+msgstr "Моля, активирайте и конфигурирайте %sDS Stats%s, за да използвате TopX."
+
+#: includes/dashboard.php
+msgid "Ranking Chart"
+msgstr "Класация"
+
+#: includes/dashboard.php
+msgid "Rankings"
+msgstr "Класации"
+
+#: includes/dashboard.php
+msgid "Records"
+msgstr "Записи"
+
+#: includes/dashboard.php
+msgid "Refresh"
+msgstr "Обновяване"
+
+#: includes/dashboard.php
+msgid "Remove from page"
+msgstr "Премахване от страницата"
+
+#: includes/dashboard.php
+msgid "Show less"
+msgstr "Покажи по-малко"
+
+#: includes/dashboard.php
+msgid "Show more"
+msgstr "Покажи повече"
+
+#: includes/dashboard.php
+msgid "Source Distribution"
+msgstr "Разпределение на източника"
+
+#: includes/dashboard.php
+msgid "Source Types"
+msgstr "Видове източници"
+
+#: includes/dashboard.php
+msgid "Summary"
+msgstr "Резюме"
+
+#: includes/dashboard.php
+msgid "Supported"
+msgstr "Поддържано"
+
+#: includes/dashboard.php
+msgid "This dashboard has too many cards to save its layout."
+msgstr "Това табло за управление има твърде много карти, за да се запази оформлението му."
+
+#: includes/dashboard.php
+msgid "Timespan"
+msgstr "Времеви период"
+
+#: includes/dashboard.php
+msgid "Unknown card."
+msgstr "Неизвестна карта."
+
+#: includes/dashboard.php
+msgid "Unsupported"
+msgstr "Неподдържано"
+
+#: includes/dashboard.php
+msgid "Up to 1 day"
+msgstr "До 1 ден"
+
+#: includes/dashboard.php
+msgid "Uptime by Host"
+msgstr "Време на работа от хоста"
+
+#: includes/dashboard.php
+msgid "Value"
+msgstr "Стойност"
+
+#: includes/dashboard.php
+#, no-php-format
+msgid "Values by % of Peak"
+msgstr "Стойности по % of Peak"
+
+#: includes/dashboard.php
+msgid "What"
+msgstr "Какво"
+
+#: includes/dashboard.php
+msgid "Yes"
+msgstr "Да"
+
+#: setup.php
+msgid "TopX"
+msgstr "ТопX"
+
+#: setup.php
+msgid "TopX Data Source"
+msgstr "Източник на данни TopX"
+
+#: setup.php
+msgid "TopX Overview"
+msgstr "Общ преглед на TopX"
