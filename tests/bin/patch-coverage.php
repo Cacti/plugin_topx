@@ -184,6 +184,9 @@ $unmeasured_allowlist = [
 	'css/index.php',
 	'images/index.php',
 	'includes/index.php',
+	'locales/index.php',
+	'locales/LC_MESSAGES/index.php',
+	'locales/po/index.php',
 ];
 $unmeasured            = array_values(array_diff(array_keys($changed), array_keys($measured)));
 $unexpected_unmeasured = array_values(array_diff($unmeasured, $unmeasured_allowlist));
