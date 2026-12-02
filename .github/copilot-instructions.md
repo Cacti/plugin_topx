@@ -1,142 +1,177 @@
 # GitHub Copilot Instructions
 
-## Priority Guidelines
+These instructions are specific to the Cacti **TopX** plugin. General PHP rules for Cacti
+repositories live in [`instructions/php.instructions.md`](instructions/php.instructions.md); this
+file takes precedence where it is more specific.
 
-When generating code for this repository:
+## Priority guidelines
 
-1. **Version Compatibility**: This is a Cacti plugin (`topx`, version 1.0) targeting Cacti 1.2.32+
-2. **Context Files**: Prioritize patterns and standards defined in this file (`.github/copilot-instructions.md`)
-3. **Codebase Patterns**: When context files don't provide specific guidance, scan the codebase for established patterns
-4. **Architectural Consistency**: Maintain plugin-based architecture extending Cacti core
-5. **Code Quality**: Prioritize security, maintainability, and compatibility in all generated code
+1. **Compatibility**: plugin `topx` version 1.2 (see `INFO`), requiring Cacti **1.2.32+**. CI runs
+   against Cacti's `1.2.x` branch on PHP 8.2, 8.3, 8.4, 8.5 and 8.6. Write syntax for **PHP 8.2**
+   (the lowest version CI tests) and do not rely on Cacti `develop`-only APIs.
+2. **Codebase patterns first**: when this file is silent, follow the nearest existing code in the
+   same file or directory rather than introducing a new style or abstraction.
+3. **Security, then maintainability**: prepared SQL, allowlisted identifiers, validated input,
+   context-correct escaping, realm checks and CSRF on every state change.
+4. **Small, surgical changes**: no unrelated reformatting, renames or refactors.
 
-## Technology Stack
+## What the plugin does
 
-### Core Technologies
-- **PHP**: 8.1+ (write for the lowest PHP version the CI matrix tests; do not use language features beyond what CI tests)
-- **Platform**: Cacti Plugin Architecture (Cacti 1.2.32+), "TopX" highest/lowest data source reporting
-- **Database**: MySQL/MariaDB, through Cacti's dsstats rollup tables
-- **Frontend**: jQuery-based UI (`js/`), billboard.js horizontal bar chart (bundled by Cacti)
+TopX ranks data sources by average or peak values from Cacti's native **DS Stats** rollup tables
+(e.g. busiest interfaces, highest CPU). It provides:
 
-### Key Dependencies
-- Cacti core framework (`api_plugin_*`, `db_*_prepared()`, `cacti_log()`, Cacti's dsstats tables)
-- `includes/functions.php` for the plugin's query/formatting helpers
-- `includes/arrays.php` for the translated filter option arrays
-- Optional: `gettext` for internationalization
+- `topx.php` — the TopX page: a composable **Overview** dashboard and a per-source **Data Source**
+  drilldown, both built from draggable cards with AJAX refresh and per-user layout persistence.
+- `topx_sources.php` — **Console → Management → TopX Data Sources**: add/edit/delete and XML
+  import/export of source definitions (`plugin_topx_source`), keyed on the Data Template hash.
 
-## Project Structure
+## Project structure
 
 ```
-topx/                                  # Repository root (install to plugins/topx/ in Cacti)
-├── css/                               # Theme-neutral styling (css/topx.css)
-├── images/                            # Console tab images
-├── includes/                          # Plugin API: functions.php, arrays.php
-├── js/                                # topx.js chart init (billboard.js, bundled by Cacti core)
-├── locales/                           # gettext tree (build_gettext.sh, po/, LC_MESSAGES/)
-├── screenshots/                       # README imagery
-├── tests/                             # Pest suite (phpunit.xml, bootstrap, Unit, bin tooling)
-├── topx.php                           # Main TopX view page
-├── INFO                               # Plugin metadata (name, version, compat)
-├── manifest.json                      # Shipped-file manifest + tombstones for upgrade pruning
-├── README.md / CHANGELOG.md
-└── setup.php                          # Plugin install/uninstall/upgrade hooks
+topx/                        # Repository root; installs to <cacti>/plugins/topx (not plugin_topx)
+├── setup.php                # install/uninstall/upgrade, hooks, realms, schema, manifest pruning
+├── topx.php                 # Web entry point (auth.php) for the dashboards; keep thin
+├── topx_sources.php         # Web entry point (auth.php) for source management; keep thin
+├── includes/
+│   ├── functions.php        # Ranking/query/format helpers and identifier allowlists
+│   ├── sources.php          # Source-definition CRUD, validation, import/export, label tokens
+│   ├── dashboard.php        # Card rendering, AJAX card handlers, layout/refresh persistence
+│   └── arrays.php           # Translated filter option arrays
+├── js/
+│   ├── cards.js             # Shared Cacti Card API controller (vendored copy, see below)
+│   └── topx_dashboard.js    # TopX adapter over CactiCards + billboard.js charts
+├── css/
+│   ├── cards.css, card-widgets.css   # Shared Card API styles (vendored copies)
+│   └── topx.css, topx_dashboard.css  # Plugin styles (theme-neutral)
+├── locales/                 # gettext: build_gettext.sh, po/cacti.pot, po/*.po, LC_MESSAGES/*.mo
+├── tests/                   # Pest suite: bootstrap-unit.php (stubs), Unit/, bin/ CI tooling
+├── manifest.json            # Shipped-file manifest + tombstones for upgrade pruning
+├── INFO, README.md, CHANGELOG.md, HOW_TO_ADD_YOUR_DATA.md
+└── phpunit.xml
 ```
 
-## Naming Conventions
+Every directory carries an `index.php` guard that only redirects; copy an existing one
+(e.g. `css/index.php`) when adding a directory.
 
-### Function Names
-- Plugin lifecycle functions use the `plugin_topx_` prefix (`plugin_topx_install()`,
-  `plugin_topx_uninstall()`, `plugin_topx_upgrade()`, `plugin_topx_version()`,
-  `plugin_topx_check_config()`).
-- Hook callbacks and helpers use the `topx_` prefix directly (`topx_config_arrays()`,
-  `topx_show_tab()`, `topx_setup_database()`, `topx_final_operation()`, `topx_age_table()`).
-- Match the existing prefix used by the function you are editing; do not introduce a new scheme.
+## Naming conventions
 
-### Variables and Constants
-- Use snake_case for variables; access Cacti configuration via `$config['base_path']` /
-  `$config['url_path']`.
+- Lifecycle functions use `plugin_topx_` (`plugin_topx_install()`, `plugin_topx_upgrade()`,
+  `plugin_topx_uninstall()`, `plugin_topx_version()`, `plugin_topx_check_config()`).
+- Everything else uses `topx_` (`topx_compute_ranking()`, `topx_source_save()`,
+  `topx_overview_card_ajax()`, ...). Dashboard helpers use `topx_dashboard_*`, `topx_overview_*`
+  and `topx_drilldown_*`.
+- snake_case variables; reach Cacti paths through `$config['base_path']` / `$config['url_path']`.
+- Functions that register realms must keep `install`, `upgrade` or `setup` in their name: Cacti
+  only allows `api_plugin_register_realm()` from such callers.
 
-## Code Style
+## Code style
 
-### Indentation and Formatting
-- **Tabs**: Use tabs (not spaces) for indentation throughout all PHP files.
-- **Braces**: Opening brace on the same line for functions and control structures.
-- **Spacing**: Space after control structure keywords (`if`, `foreach`, `while`).
-- Prefer single-quoted strings and short arrays (`[]`).
+- PHP: tabs for indentation, braces on the same line, a space after control keywords, single
+  quotes, short arrays, strict comparisons, scalar type declarations and PHPDoc on `includes/`
+  functions (match the surrounding docblocks).
+- JavaScript: ES5-compatible jQuery style as in `js/topx_dashboard.js`; no build step, no modules.
+  Read PHP-provided data from JSON data islands, never by inlining PHP into executable JS.
+- CSS: theme-neutral, using CSS custom properties and `currentColor`; no per-theme stylesheets.
+- Line endings are LF (`.gitattributes` enforces `eol=lf`).
+- Every PHP/JS/CSS file starts with the repository's GPL v2 header (see `setup.php`) crediting
+  Petr Macek and The Cacti Group. Never copy headers from other projects.
 
-### File Headers
-ALL PHP/JS/CSS files MUST include the standard GPL v2 license header used throughout this
-repository (see `setup.php`), crediting "Petr Macek" (original author) and "The Cacti Group".
+## Shared Card API (vendored files)
 
-## Security Standards
+`js/cards.js`, `css/cards.css` and `css/card-widgets.css` are **byte-identical copies** of Cacti's
+`include/js/cards.js`, `include/css/cards.css` and `include/css/card-widgets.css` from the
+`1.2.x` branch. `topx.php` loads them only when the running Cacti core does not ship its own
+(`file_exists` gate).
 
-### SQL Query Security
-**ALWAYS use prepared statements** (`db_*_prepared()`) — never concatenate request input into SQL.
-A table name, column name or sort direction can never be bound as a parameter, so validate those
-against a strict allowlist first. This plugin's allowlists are `topx_age_table()`,
-`topx_order_column()`, `topx_sort_direction()` and `topx_record_limit()` in `includes/functions.php`;
-route every dynamic identifier through them.
+- Do not edit these copies to change behavior. Fix the Card API in Cacti core first, then re-sync
+  the file verbatim from `Cacti/cacti` `1.2.x` and mention the core PR in the commit message.
+- Put TopX-specific behavior in `js/topx_dashboard.js` (the adapter passed to `CactiCards`) or in
+  `css/topx_dashboard.css`, using the `.cc*` classes the Card API provides.
 
-### Output Escaping
-Use `html_escape()` / `__esc()` for anything printed into HTML. Encode chart/JSON data with
-`json_encode()` and the `JSON_HEX_*` flags, never by string concatenation.
+## Security standards
 
-### Input Validation
-Use `get_request_var()` / `get_nfilter_request_var()` for request input; never read `$_GET`/`$_POST`
-directly. Validate every externally controlled value against an allowlist (the filter arrays in
-`includes/arrays.php`) before use.
+- **SQL**: always use `db_*_prepared()`. Identifiers cannot be bound, so route every dynamic
+  table, column, direction or limit through the allowlists in `includes/functions.php`
+  (`topx_age_table()`, `topx_order_column()`, `topx_sort_direction()`, `topx_record_limit()`).
+  The edit form validates metric expressions with `topx_operation_is_executable()`; apply the same
+  check on any new save path. Expression parts are bound as parameters, never interpolated.
+- **Input**: use `get_filter_request_var()` / `get_request_var()` / `get_nfilter_request_var()`;
+  never `$_GET`/`$_POST`/`$_REQUEST`. Validate against the arrays in `includes/arrays.php`.
+- **Authorization**: `topx.php` requires the **Plugin TopX - View** realm; `topx_sources.php`
+  requires **Manage TopX Data Sources**. Check realms server-side for every action, including AJAX.
+- **CSRF**: state-changing requests (layout save, refresh save, source save/delete/import) go
+  through Cacti's CSRF protection; AJAX posts include `__csrf_magic: csrfMagicToken`.
+- **Output**: `html_escape()` / `__esc()` for HTML text, attribute-safe escaping for attributes,
+  `json_encode()` with `JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP` for JSON.
+  Inline `<script>` blocks carry the nonce from `plugin_topx_csp_nonce()`.
+- **Files**: `topx_prune_files()` must keep refusing tombstones that traverse or resolve outside
+  the plugin directory.
+- **Logging**: `cacti_log(..., false, 'TOPX')`; never log credentials or full request payloads.
 
-### Logging
-Use `cacti_log()` with a `TOPX` severity tag, matching the existing message style.
+## Database and upgrades
 
-## Database Operations
-Use Cacti's `db_*_prepared()` functions. Provision schema with the idempotent
-`api_plugin_db_table_create()` / `api_plugin_db_add_column()` helpers from both the install and
-upgrade paths; never emit raw `CREATE TABLE`/`ALTER TABLE`.
+- Tables: `plugin_topx_source` (source definitions) and `plugin_topx_average`. Data comes from
+  Cacti's `data_source_stats_*` DS Stats tables.
+- Provision schema with the idempotent `api_plugin_db_table_create()` /
+  `api_plugin_db_add_column()` from **both** install and upgrade paths; no raw `CREATE`/`ALTER`.
+- Upgrades must preserve existing source definitions. Uninstall drops both tables, so never
+  document uninstall/reinstall as an upgrade path.
+- New hooks or realms added in a release must also be registered in `plugin_topx_upgrade()` so
+  in-place upgrades pick them up.
 
 ## Internationalization
-Wrap every user-facing string in `__()`/`__esc()`/`__n()` with the `'topx'` text domain. Translatable
-strings are managed with GNU gettext via `locales/build_gettext.sh`; `locales/po/cacti.pot` is the
-source template. When a change adds or alters a translatable string, regenerate `cacti.pot` and
-commit it.
 
-## Plugin Architecture
+Wrap every user-visible string in `__()`, `__esc()` or `__n()` with the `'topx'` text domain.
+When a change adds or alters a translatable string, regenerate `locales/po/cacti.pot` with
+`locales/build_gettext.sh` and commit it; CI (`tests/bin/check-i18n-pot.php`) fails otherwise.
 
-### Plugin Hooks
-Register hooks and the realm in `setup.php`:
+## File manifest and upgrade pruning
 
-```php
-api_plugin_register_hook('topx', 'config_arrays',         'topx_config_arrays', 'setup.php');
-api_plugin_register_hook('topx', 'top_header_tabs',       'topx_show_tab',      'setup.php');
-api_plugin_register_hook('topx', 'top_graph_header_tabs', 'topx_show_tab',      'setup.php');
+`manifest.json` lists `expected` top-level entries (directories end in `/`), `tombstones` (paths
+older versions shipped and upgrades must delete) and `whitelist` (user data never touched).
+`tests/bin/validate-manifest.php` fails CI on drift. When you add, move or remove a top-level
+file or directory, update `expected` and, for removals, add the old path to `tombstones` in the
+same change. Do not leave local artifacts such as `.phpunit.cache/` or `coverage/` in the tree.
 
-api_plugin_register_realm('topx', 'topx.php', 'Plugin TopX - View', 1);
-```
+## Testing and coverage
 
-## Best Practices
-1. Keep the plugin API in `includes/`; keep the web entry point (`topx.php`) thin and push pure,
-   testable logic (formatting, query building, whitelisting) into `includes/functions.php`.
-2. Reuse existing escaping/logging/config-path helpers rather than introducing new ones.
-3. Match existing frontend patterns in `js/` (jQuery, JSON data islands) rather than inlining PHP
-   values into executable JavaScript.
-4. Keep CSS theme-neutral in `css/topx.css` using CSS custom properties and `currentColor`; do not
-   re-introduce per-theme stylesheets.
+- Tests are Pest (`tests/Unit/*Test.php`) and run standalone against the stubs in
+  `tests/bootstrap-unit.php` (`db_*`, request, config, realm and HTML helpers backed by
+  `$GLOBALS['__test_*']`). Extend those stubs rather than declaring Cacti functions in test files.
+- `phpunit.xml` is strict (`beStrictAboutOutputDuringTests`, `failOnRisky`, `failOnWarning`):
+  capture rendered output with `ob_start()` / `ob_get_clean()` and assert on it.
+- **CI enforces 100% coverage of changed lines** in `includes/` and `setup.php`
+  (`tests/bin/patch-coverage.php`). Every new or modified statement needs a test that executes it
+  and asserts its behavior. Keep testable logic in `includes/`; only true web entry points and
+  redirect-only `index.php` guards belong in the script's `$unmeasured_allowlist`, each with a
+  one-line justification.
+- Run locally from the plugin directory (inside a Cacti tree or standalone):
 
-## CI & Dependency Baselines
-- Do not commit a plugin-local `composer.json`/`composer.lock`, `.phpstan.neon` or
-  `.php-cs-fixer.php`. The shared CI workflow uses Cacti's own Composer/vendor tree and lint config.
-- Prefer Cacti's `cacti_count()`/`cacti_sizeof()` wrappers over raw `count()`/`sizeof()`.
+  ```sh
+  XDEBUG_MODE=coverage <cacti>/include/vendor/bin/pest --configuration=phpunit.xml \
+    --coverage-clover=/tmp/topx-clover.xml
+  php tests/bin/patch-coverage.php /tmp/topx-clover.xml origin/main 100
+  php tests/bin/validate-manifest.php
+  ```
 
-## File manifest & upgrade pruning
-The plugin ships a root `manifest.json` with `tombstones` (files/directories older versions shipped
-that have since moved or been removed), `expected` (the top-level files/directories shipped today,
-directories with a trailing `/`), and `whitelist` (user-data paths that must never be touched). CI
-runs `tests/bin/validate-manifest.php`, which fails on drift between `expected` and the real tree
-(`tests/`, `phpunit.xml`, `.git*` and whitelisted paths are ignored). `topx_prune_files()` removes
-tombstoned paths plus the dev-only `tests/`/`phpunit.xml` on upgrade and refuses any tombstone that
-resolves outside the plugin directory. When you move or delete a shipped file, add its old path to
-`tombstones` and update `expected` in the same change.
+## CI
+
+`.github/workflows/plugin-ci-workflow.yml` installs Cacti `1.2.x` with MariaDB on `ubuntu-22.04`
+(pinned until Cacti 1.2.x's `cacti.sql` works with Ubuntu 26's MySQL client), then runs manifest
+validation, PHP lint, the `.pot` check, Pest with xdebug coverage, the patch-coverage gate and a
+real poller run whose log must be error-free. CodeQL scans JavaScript.
+
+- Pin every third-party action to a full commit SHA with a version comment, and keep them current.
+- Do not add a plugin-local `composer.json`/`composer.lock`, `.phpstan.neon` or
+  `.php-cs-fixer.php`; CI uses Cacti's toolchain and a shared Pest harness.
+- Prefer Cacti's `cacti_count()` / `cacti_sizeof()` over raw `count()` / `sizeof()`.
+
+## Changelog
+
+Add a line under the current version in `CHANGELOG.md` for user-visible changes, following the
+existing entry style (e.g. `* feature: ...`).
 
 ## References
-- [Cacti main repo](https://github.com/Cacti/cacti/tree/1.2.x)
-- `README.md`, `CHANGELOG.md`
+
+- [Cacti 1.2.x](https://github.com/Cacti/cacti/tree/1.2.x) (Card API source: `include/js/cards.js`)
+- `README.md`, `CHANGELOG.md`, `HOW_TO_ADD_YOUR_DATA.md`
