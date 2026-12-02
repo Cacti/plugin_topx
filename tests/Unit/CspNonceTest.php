@@ -63,4 +63,29 @@ CHILD;
 			@unlink($tmp);
 		}
 	});
+
+	it('returns the CactiSecureHeaders nonce attribute in-process once the class is loaded', function (): void {
+		// Runs after the "unavailable" case above. The double is declared at
+		// runtime and returns '' unless a test opts in, so later tests that
+		// render inline scripts are unaffected by its presence.
+		if (!class_exists('CactiSecureHeaders', false)) {
+			class CactiSecureHeaders {
+				public static function getNonceAttribute(): string {
+					return $GLOBALS['__test_csp_nonce'] ?? '';
+				}
+			}
+		} elseif ((new ReflectionClass('CactiSecureHeaders'))->getFileName() !== __FILE__) {
+			$this->markTestSkipped('A real CactiSecureHeaders class is loaded; the delegation path is already exercised.');
+		}
+
+		$GLOBALS['__test_csp_nonce'] = ' nonce="in-process-double"';
+
+		try {
+			expect(plugin_topx_csp_nonce())->toBe(' nonce="in-process-double"');
+		} finally {
+			unset($GLOBALS['__test_csp_nonce']);
+		}
+
+		expect(plugin_topx_csp_nonce())->toBe('');
+	});
 });

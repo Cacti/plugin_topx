@@ -20,4 +20,15 @@ describe('topx_human_readable', function (): void {
 	it('handles sub-unit values with fractional suffixes', function (): void {
 		expect(topx_human_readable(0.5, true))->toBeString();
 	});
+
+	it('logs a warning and marks the unit unknown when the magnitude is beyond the scale', function (): void {
+		$GLOBALS['__test_cacti_log'] = [];
+
+		// 5e21 / 1000^7 is past the largest (P) prefix.
+		expect(topx_human_readable(5e21, true))->toBe('5.0E+18 <unknown>');
+		expect($GLOBALS['__test_cacti_log'])->toHaveCount(1);
+		expect($GLOBALS['__test_cacti_log'][0])->toContain('TOPX WARNING: Bytes = [5.0E+21], Factor = [1000], i = [7]');
+
+		unset($GLOBALS['__test_cacti_log']);
+	});
 });

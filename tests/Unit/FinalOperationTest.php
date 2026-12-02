@@ -63,4 +63,10 @@ describe('topx_final_operation', function (): void {
 	it('never divides by a zero divider', function (): void {
 		expect(topx_final_operation(10, '/', 'a/b', '0/5'))->toBeString();
 	});
+
+	it('skips a zero divider and scales against the next non-zero one', function (): void {
+		// 3 / 5 never exceeds one and the 0 divider is skipped, so the value is
+		// SI-scaled against 5 (0.6 -> 600 m) with that divider's unit.
+		expect(topx_final_operation(3, '/', 'a/b', '0/5'))->toBe('600 m b');
+	});
 });

@@ -269,4 +269,64 @@ describe('topx_compute_ranking', function (): void {
 
 		unset($GLOBALS['__test_db_fetch_row_prepared'], $GLOBALS['__test_db_fetch_cell_prepared'], $GLOBALS['__test_db_fetch_assoc_prepared']);
 	});
+
+	it('treats a missing supported definition as an empty source with no rows', function (): void {
+		$GLOBALS['__test_db_fetch_row_prepared'] = function ($sql, $p) {
+			return false;
+		};
+
+		$hash = null;
+
+		$GLOBALS['__test_db_fetch_cell_prepared'] = function ($sql, $p) use (&$hash) {
+			$hash = $p[0];
+
+			return 0;
+		};
+
+		$out = topx_compute_ranking(-99, true, 'data_source_stats_hourly', 'average', 'DESC', 5, 'xvalue');
+
+		expect($hash)->toBe('');
+		expect($out)->toBe(['source' => [], 'rows' => [], 'avg' => 0.0]);
+
+		unset($GLOBALS['__test_db_fetch_row_prepared'], $GLOBALS['__test_db_fetch_cell_prepared']);
+	});
+
+	it('ranks the built-in combined interface sources with their field pairs and multiplier', function (string $operation, string $base, string $where, int $mult, float $avg): void {
+		$captured = [];
+
+		$GLOBALS['__test_db_fetch_row_prepared'] = function ($sql, $p) use ($operation) {
+			return ['id' => 8, 'hash' => 'abc', 'operation' => $operation];
+		};
+
+		$GLOBALS['__test_db_fetch_cell_prepared'] = function ($sql, $p) {
+			return 12;
+		};
+
+		$GLOBALS['__test_db_fetch_assoc_prepared'] = function ($sql, $p) use (&$captured) {
+			if (strpos($sql, 'ORDER BY') !== false) {
+				$captured['rows'] = ['sql' => $sql, 'params' => $p];
+
+				return [['ldid' => 1, 'name' => 'eth0', 'xvalue' => 30, 'xpeak' => 45]];
+			}
+
+			$captured['avg'] = ['sql' => $sql, 'params' => $p];
+
+			return [['ldid' => 1, 'xvalue' => 1], ['ldid' => 2, 'xvalue' => 3]];
+		};
+
+		$out = topx_compute_ranking(-8, true, 'data_source_stats_daily', 'average', 'ASC', 10, 'xpeak');
+
+		expect($captured['avg']['params'])->toBe([$base, 12, $where]);
+		expect($captured['rows']['params'])->toBe([$base, $base, 12, $where]);
+		expect($captured['rows']['sql'])->toContain("$mult * average + $mult * (SELECT average FROM data_source_stats_daily");
+		expect($captured['rows']['sql'])->toContain('ORDER BY xpeak ASC LIMIT 10');
+		expect($out['avg'])->toBe($avg);
+		expect($out['rows'])->toHaveCount(1);
+
+		unset($GLOBALS['__test_db_fetch_row_prepared'], $GLOBALS['__test_db_fetch_cell_prepared'], $GLOBALS['__test_db_fetch_assoc_prepared']);
+	})->with([
+		'discards and errors in'  => ['discards_in+errors_in', 'discards_in', 'errors_in', 1, 2.0],
+		'discards and errors out' => ['discards_out+errors_out', 'discards_out', 'errors_out', 1, 2.0],
+		'traffic in bits'         => ['traffic_in+traffic_out', 'traffic_in', 'traffic_out', 8, 16.0],
+	]);
 });
