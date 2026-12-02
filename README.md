@@ -14,6 +14,22 @@ JavaScript, full `gettext` internationalization, a shipped-file `manifest.json`
 with upgrade-time pruning, and a Pest test suite. See [CHANGELOG.md](CHANGELOG.md)
 for details.
 
+## Versions and compatibility
+
+This README describes the current source branch.
+
+| Code | Plugin version | Minimum Cacti declared in `INFO` |
+| --- | --- | --- |
+| Source branch | 1.2 | 1.2.32 |
+| [Published 0.7](https://github.com/Cacti/plugin_topx/releases/tag/0.7) | 0.6 | 1.0.0 |
+
+Use the published release's assets and tagged documentation when installing that
+package. Branch code can include later changes. Cacti's own PHP and database
+requirements also apply.
+
+Install this plugin in **`<cacti-root>/plugins/topx`**, using the directory
+name `topx` rather than `plugin_topx`.
+
 ## Requirements
 
 - Cacti 1.2.32 or later
@@ -38,13 +54,24 @@ chart, summary tiles, average/peak gauges and a value distribution:
 3. Enable the plugin (Console → Plugin Management).
 4. Enable DS Stats if it is not already active.
 
+Users who are not administrators need the **Plugin TopX - View** realm to open
+the TopX page, and the **Manage TopX Data Sources** realm to manage source
+definitions.
+
 ## Upgrade
+
+Back up the Cacti database and the plugin directory before replacing files, and
+test the update on a copy of the installation first.
 
 1. Copy the new files over the existing `plugins/topx` directory.
 2. Ensure the files are readable by the web server user.
 3. Load any Cacti console page; the plugin's upgrade hook refreshes its
    registration, re-applies its (idempotent) schema, and prunes files that are
    no longer shipped (recorded in `manifest.json`).
+
+Do not disable and uninstall the plugin as part of an upgrade: the uninstall
+hook drops `plugin_topx_source` and `plugin_topx_average`, including customized
+source definitions and stored averages.
 
 ## Adding your own data sources
 
