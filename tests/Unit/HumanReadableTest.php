@@ -9,6 +9,14 @@ describe('topx_human_readable', function (): void {
 		expect(topx_human_readable(null))->toBe('0');
 	});
 
+	it('returns 0 for float and string zero without taking log(0)', function (): void {
+		$GLOBALS['__test_cacti_log'] = [];
+
+		expect(topx_human_readable(0.0))->toBe('0');
+		expect(topx_human_readable('0'))->toBe('0');
+		expect($GLOBALS['__test_cacti_log'])->toBe([]);
+	});
+
 	it('scales using binary factors by default', function (): void {
 		expect(topx_human_readable(2048))->toBe('2 K');
 	});

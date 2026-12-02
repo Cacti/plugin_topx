@@ -138,7 +138,9 @@ function topx_ranking_window(int $records, string $dir): array {
 function topx_human_readable($bytes, bool $decimal = false): string {
 	$factor = $decimal ? 1000 : 1024;
 
-	if ($bytes === 0 || $bytes === null) {
+	// Catch every zero form (0, 0.0, '0'): log(0) is -INF, which PHP 8.5+ warns
+	// about when cast to int.
+	if ($bytes === null || (float) $bytes === 0.0) {
 		return '0';
 	} elseif ($bytes < 1) {
 		$sizes = [-1 => 'm', -2 => 'µ', -3 => 'n', -4 => 'p'];
