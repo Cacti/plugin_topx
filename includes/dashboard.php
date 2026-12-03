@@ -241,8 +241,8 @@ function topx_dashboard_chart(array $labels, array $values, string $title, bool 
 	$payload = [
 		'series'  => __('Value', 'topx'),
 		'labels'  => array_values($labels),
-		'values'  => array_map('floatval', array_values($values)),
-		'peaks'   => array_map('floatval', array_values($peaks)),
+		'values'  => array_map(floatval(...), array_values($values)),
+		'peaks'   => array_map(floatval(...), array_values($peaks)),
 		'title'   => $title,
 		'rotated' => $rotated,
 		'average' => $average,
@@ -418,7 +418,7 @@ function topx_dashboard_refresh_save(string $scope): string {
 
 	$posted    = isset_request_var('refresh') ? (string) get_nfilter_request_var('refresh') : '';
 	$intervals = (is_array($page_refresh_interval) && cacti_sizeof($page_refresh_interval)) ? $page_refresh_interval : [30 => '', 60 => '', 300 => ''];
-	$allowed   = array_map('intval', array_keys($intervals));
+	$allowed   = array_map(intval(...), array_keys($intervals));
 	$allowed[] = 0;
 
 	if (!preg_match('/^[0-9]+$/', $posted) || !in_array((int) $posted, $allowed, true)) {
@@ -588,7 +588,7 @@ function topx_dashboard_toolbar_edit(array $ds): void {
 		$url   = 'topx_sources.php?action=edit&id=' . (-1 * (int) $ds['key']);
 		$label = __('Edit Rule', 'topx');
 	} else {
-		$hash = db_fetch_cell_prepared('SELECT hash FROM data_template WHERE id = ?', array((int) $ds['key']));
+		$hash = db_fetch_cell_prepared('SELECT hash FROM data_template WHERE id = ?', [(int) $ds['key']]);
 
 		if (empty($hash)) {
 			return;
@@ -811,9 +811,7 @@ function topx_overview_card_body(string $key): string {
 			$list = topx_get_ds_list();
 
 			if (topx_overview_supported_only()) {
-				$list = array_filter($list, static function (array $entry): bool {
-					return ($entry['supported'] ?? 'false') === 'true';
-				});
+				$list = array_filter($list, static fn(array $entry): bool => ($entry['supported'] ?? 'false') === 'true');
 			}
 
 			if (cacti_sizeof($list) === 0) {
@@ -915,9 +913,7 @@ function topx_overview_records(): int {
 		$_SESSION['sess_topx_overview_records'] = get_nfilter_request_var('records');
 	}
 
-	if (!isset($_SESSION['sess_topx_overview_records'])) {
-		$_SESSION['sess_topx_overview_records'] = 5;
-	}
+	$_SESSION['sess_topx_overview_records'] ??= 5;
 
 	return topx_record_limit($_SESSION['sess_topx_overview_records']);
 }
@@ -934,9 +930,7 @@ function topx_overview_supported_only(): bool {
 		$_SESSION['sess_topx_overview_supported'] = (get_nfilter_request_var('supported') === '0') ? '0' : '1';
 	}
 
-	if (!isset($_SESSION['sess_topx_overview_supported'])) {
-		$_SESSION['sess_topx_overview_supported'] = '1';
-	}
+	$_SESSION['sess_topx_overview_supported'] ??= '1';
 
 	return $_SESSION['sess_topx_overview_supported'] === '1';
 }
@@ -1081,9 +1075,7 @@ function topx_dashboard_resolve_ds(): ?array {
 		}
 	}
 
-	if ($key === null) {
-		$key = (int) array_key_first($list);
-	}
+	$key ??= (int) array_key_first($list);
 
 	return [
 		'key'       => $key,
@@ -1110,25 +1102,19 @@ function topx_dashboard_drill_filter(string $default_sort = 'desc'): array {
 		$_SESSION['sess_topx_records'] = get_nfilter_request_var('records');
 	}
 
-	if (!isset($_SESSION['sess_topx_records'])) {
-		$_SESSION['sess_topx_records'] = 5;
-	}
+	$_SESSION['sess_topx_records'] ??= 5;
 
 	if (isset_request_var('sort') && array_key_exists(get_nfilter_request_var('sort'), $filters['sort'])) {
 		$_SESSION['sess_topx_sort'] = get_nfilter_request_var('sort');
 	}
 
-	if (!isset($_SESSION['sess_topx_sort'])) {
-		$_SESSION['sess_topx_sort'] = ($default_sort === 'asc') ? 'asc' : 'desc';
-	}
+	$_SESSION['sess_topx_sort'] ??= ($default_sort === 'asc') ? 'asc' : 'desc';
 
 	if (isset_request_var('what') && array_key_exists(get_nfilter_request_var('what'), $filters['what'])) {
 		$_SESSION['sess_topx_what'] = get_nfilter_request_var('what');
 	}
 
-	if (!isset($_SESSION['sess_topx_what'])) {
-		$_SESSION['sess_topx_what'] = 'average';
-	}
+	$_SESSION['sess_topx_what'] ??= 'average';
 
 	return [
 		'records' => topx_record_limit($_SESSION['sess_topx_records']),
@@ -1228,9 +1214,7 @@ function topx_drilldown_format(float $value, array $source, bool $supported): st
 function topx_drilldown_card_body(string $key, array $ds, ?array $filter = null): string {
 	global $config;
 
-	if ($filter === null) {
-		$filter = topx_dashboard_drill_filter((string) ($ds['entry']['sorting'] ?? 'desc'));
-	}
+	$filter ??= topx_dashboard_drill_filter((string) ($ds['entry']['sorting'] ?? 'desc'));
 
 	$payload = topx_drilldown_payload($ds, $filter);
 	$source  = $payload['source'];
@@ -1263,7 +1247,7 @@ function topx_drilldown_card_body(string $key, array $ds, ?array $filter = null)
 					LEFT JOIN data_local ON data_template_rrd.local_data_id = data_local.id
 					LEFT JOIN data_template_data ON data_local.id = data_template_data.local_data_id
 					WHERE data_template_data.local_data_id = ?',
-					array($row['ldid']));
+					[$row['ldid']]);
 
 				print '<tr>'
 					. '<td><a href="' . html_escape($config['url_path']) . 'graphs.php?action=graph_edit&id=' . (int) $graph_id . '">' . html_escape($row['name']) . '</a></td>'
@@ -1298,9 +1282,7 @@ function topx_drilldown_card_body(string $key, array $ds, ?array $filter = null)
 			$token_map = [];
 
 			if ($pattern !== '') {
-				$token_map = topx_chart_label_tokens_bulk(array_map(static function ($row) {
-					return isset($row['ldid']) ? (int) $row['ldid'] : 0;
-				}, $rows));
+				$token_map = topx_chart_label_tokens_bulk(array_map(static fn($row) => isset($row['ldid']) ? (int) $row['ldid'] : 0, $rows));
 			}
 
 			foreach ($rows as $row) {

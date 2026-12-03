@@ -139,7 +139,7 @@ function topx_sources_form_save(): void {
 
 	$hash = get_nfilter_request_var('hash');
 
-	if (!preg_match('/^[a-f0-9]{32}$/', $hash) || !db_fetch_cell_prepared('SELECT id FROM data_template WHERE hash = ?', array($hash))) {
+	if (!preg_match('/^[a-f0-9]{32}$/', $hash) || !db_fetch_cell_prepared('SELECT id FROM data_template WHERE hash = ?', [$hash])) {
 		raise_message('topx_hash', __('Please choose a valid Data Template.', 'topx'), MESSAGE_LEVEL_ERROR);
 
 		header('Location: topx_sources.php?action=edit&id=' . get_filter_request_var('id'));
@@ -170,7 +170,7 @@ function topx_sources_form_save(): void {
 
 	// Default the display name to the Cacti template name when left blank.
 	if ($save['dt_name'] === '') {
-		$save['dt_name'] = (string) db_fetch_cell_prepared('SELECT name FROM data_template WHERE hash = ?', array($hash));
+		$save['dt_name'] = (string) db_fetch_cell_prepared('SELECT name FROM data_template WHERE hash = ?', [$hash]);
 	}
 
 	// A single-data-source template needs a "field=field" expression to rank at
@@ -227,7 +227,7 @@ function topx_sources_form_save(): void {
  * @return void
  */
 function topx_sources_form_actions(): void {
-	get_filter_request_var('drp_action', FILTER_VALIDATE_REGEXP, array('options' => array('regexp' => '/^([0-9]+)$/')));
+	get_filter_request_var('drp_action', FILTER_VALIDATE_REGEXP, ['options' => ['regexp' => '/^([0-9]+)$/']]);
 
 	if (isset_request_var('selected_items')) {
 		$selected_items = sanitize_unserialize_selected_items(get_nfilter_request_var('selected_items'));
@@ -254,7 +254,7 @@ function topx_sources_form_actions(): void {
 		if (preg_match('/^chk_([0-9]+)$/', $var, $matches)) {
 			$id    = (int) $matches[1];
 			$ids[] = $id;
-			$list .= '<li>' . html_escape(db_fetch_cell_prepared('SELECT dt_name FROM plugin_topx_source WHERE id = ?', array($id))) . '</li>';
+			$list .= '<li>' . html_escape(db_fetch_cell_prepared('SELECT dt_name FROM plugin_topx_source WHERE id = ?', [$id])) . '</li>';
 		}
 	}
 
@@ -318,7 +318,7 @@ function topx_sources_form_actions(): void {
  */
 function topx_sources_export(?array $ids = null): void {
 	if ($ids !== null && cacti_sizeof($ids) > 0) {
-		$ids          = array_values(array_filter(array_map('intval', $ids)));
+		$ids          = array_values(array_filter(array_map(intval(...), $ids)));
 		$placeholders = implode(', ', array_fill(0, cacti_sizeof($ids), '?'));
 		$rows         = db_fetch_assoc_prepared("SELECT * FROM plugin_topx_source WHERE id IN ($placeholders) ORDER BY dt_name", $ids);
 	} else {
@@ -590,7 +590,7 @@ function topx_sources_edit(): void {
 		// pre-select its hash and default the display name to the template name
 		// so the form is immediately ready to save.
 		$hash          = get_nfilter_request_var('hash');
-		$template_name = (string) db_fetch_cell_prepared('SELECT name FROM data_template WHERE hash = ?', array($hash));
+		$template_name = (string) db_fetch_cell_prepared('SELECT name FROM data_template WHERE hash = ?', [$hash]);
 
 		if ($template_name !== '') {
 			$source['hash']      = $hash;
@@ -836,7 +836,7 @@ function topx_sources_edit(): void {
 function topx_sources_preview(array $source): void {
 	global $config;
 
-	$template_id = (int) db_fetch_cell_prepared('SELECT id FROM data_template WHERE hash = ?', array($source['hash']));
+	$template_id = (int) db_fetch_cell_prepared('SELECT id FROM data_template WHERE hash = ?', [$source['hash']]);
 
 	if ($template_id === 0) {
 		return;

@@ -183,9 +183,7 @@ function topx_apply_chart_label(string $pattern, array $tokens): string {
 function topx_range_class(float $value, array $source): string {
 	$decreasing = (int) ($source['range_type'] ?? 0) === 1;
 
-	$has = static function ($v): bool {
-		return $v !== null && $v !== '';
-	};
+	$has = static fn($v): bool => $v !== null && $v !== '';
 
 	$warning = $source['range_warning'] ?? null;
 	$alert   = $source['range_alert'] ?? null;
@@ -455,7 +453,7 @@ function topx_source_import_xml(string $xml): array {
  * @return array The source row, or an empty array when not found.
  */
 function topx_get_source(int $id): array {
-	$row = db_fetch_row_prepared('SELECT * FROM plugin_topx_source WHERE id = ?', array($id));
+	$row = db_fetch_row_prepared('SELECT * FROM plugin_topx_source WHERE id = ?', [$id]);
 
 	return is_array($row) ? $row : [];
 }
@@ -487,7 +485,7 @@ function topx_source_save(array $save) {
 		}
 
 		if (cacti_sizeof($nulls) > 0) {
-			db_execute_prepared('UPDATE plugin_topx_source SET ' . implode(', ', $nulls) . ' WHERE id = ?', array($id));
+			db_execute_prepared('UPDATE plugin_topx_source SET ' . implode(', ', $nulls) . ' WHERE id = ?', [$id]);
 		}
 	}
 
@@ -502,7 +500,7 @@ function topx_source_save(array $save) {
  * @return void
  */
 function topx_source_remove(array $ids): void {
-	$ids = array_values(array_filter(array_map('intval', $ids)));
+	$ids = array_values(array_filter(array_map(intval(...), $ids)));
 
 	if (cacti_sizeof($ids) === 0) {
 		return;
@@ -577,7 +575,7 @@ function topx_source_rrd_fields(string $hash): array {
 		INNER JOIN data_template AS dt ON dtr.data_template_id = dt.id
 		WHERE dt.hash = ? AND dtr.data_source_name != ''
 		ORDER BY dtr.data_source_name",
-		array($hash));
+		[$hash]);
 
 	$fields = [];
 
@@ -609,7 +607,7 @@ function topx_source_query_fields(string $hash): array {
 		INNER JOIN host_snmp_cache AS hsc ON dl.host_id = hsc.host_id AND dl.snmp_query_id = hsc.snmp_query_id
 		WHERE dt.hash = ? AND dl.snmp_query_id > 0 AND hsc.field_name != ''
 		ORDER BY hsc.field_name",
-		array($hash));
+		[$hash]);
 
 	$fields = [];
 
@@ -681,11 +679,11 @@ function topx_operation_is_executable(string $operation): bool {
 
 	$field = '[A-Za-z0-9_]+';
 
-	$patterns = array(
+	$patterns = [
 		"~^{$field}(={$field})?(/[0-9]*\.?[0-9]+)?$~",
 		"~^{$field}\+{$field}$~",
 		"~^{$field}%{$field}$~",
-	);
+	];
 
 	foreach ($patterns as $pattern) {
 		if (preg_match($pattern, $operation)) {
@@ -755,7 +753,7 @@ function topx_range_validation_error(array $save): string {
  * @return array<int,array<string,string>> Token map keyed by local_data_id.
  */
 function topx_chart_label_tokens_bulk(array $local_data_ids): array {
-	$ids = array_values(array_unique(array_filter(array_map('intval', $local_data_ids))));
+	$ids = array_values(array_unique(array_filter(array_map(intval(...), $local_data_ids))));
 
 	if (cacti_sizeof($ids) === 0) {
 		return [];
@@ -786,9 +784,7 @@ function topx_chart_label_tokens_bulk(array $local_data_ids): array {
 		if (!empty($row['snmp_query_id']) && isset($row['snmp_index']) && $row['snmp_index'] !== '') {
 			$key = $row['host_id'] . '|' . $row['snmp_query_id'] . '|' . $row['snmp_index'];
 
-			if (!isset($tuples[$key])) {
-				$tuples[$key] = [$row['host_id'], $row['snmp_query_id'], $row['snmp_index']];
-			}
+			$tuples[$key] ??= [$row['host_id'], $row['snmp_query_id'], $row['snmp_index']];
 
 			$query_ldids[$key][] = $ldid;
 		}
@@ -830,7 +826,7 @@ function topx_chart_label_tokens_bulk(array $local_data_ids): array {
  * @return array<string,string> The token map for topx_apply_chart_label().
  */
 function topx_chart_label_tokens(int $local_data_id): array {
-	$map = topx_chart_label_tokens_bulk(array($local_data_id));
+	$map = topx_chart_label_tokens_bulk([$local_data_id]);
 
 	return $map[$local_data_id] ?? [];
 }
@@ -853,7 +849,7 @@ function topx_import_apply(array $sources): array {
 	foreach ($sources as $source) {
 		$hash = (string) ($source['hash'] ?? '');
 
-		if ($hash === '' || !db_fetch_cell_prepared('SELECT id FROM data_template WHERE hash = ?', array($hash))) {
+		if ($hash === '' || !db_fetch_cell_prepared('SELECT id FROM data_template WHERE hash = ?', [$hash])) {
 			$summary['skipped']++;
 			$summary['skipped_hashes'][] = $hash;
 
@@ -861,7 +857,7 @@ function topx_import_apply(array $sources): array {
 		}
 
 		$existing = db_fetch_cell_prepared('SELECT id FROM plugin_topx_source WHERE hash = ? AND operation = ?',
-			array($hash, (string) ($source['operation'] ?? '')));
+			[$hash, (string) ($source['operation'] ?? '')]);
 
 		$save       = $source;
 		$save['id'] = (int) $existing;
