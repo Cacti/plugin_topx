@@ -149,7 +149,7 @@ function topx_human_readable($bytes, bool $decimal = false): string {
 	}
 
 	$i = (int) floor(log(abs($bytes)) / log($factor));
-	$d = pow($factor, $i);
+	$d = $factor ** $i;
 
 	if (!array_key_exists($i, $sizes)) {
 		cacti_log('TOPX WARNING: Bytes = [' . $bytes . '], Factor = [' . $factor . '], i = [' . $i . '] d = [' . $d . ']', false, 'TOPX');
@@ -160,7 +160,7 @@ function topx_human_readable($bytes, bool $decimal = false): string {
 		$size = $sizes[$i];
 	}
 
-	return round(empty($d) ? 0 : ($bytes / pow($factor, $i)), 2) . ' ' . $size;
+	return round(empty($d) ? 0 : ($bytes / $factor ** $i), 2) . ' ' . $size;
 }
 
 /**
@@ -258,7 +258,7 @@ function topx_final_operation($value, string $final_operation, string $final_uni
 			}
 		}
 
-		$value = $scaled !== null ? $scaled : round((float) $value, $places);
+		$value = $scaled ?? round((float) $value, $places);
 	}
 
 	return (string) $value;
@@ -369,7 +369,7 @@ function topx_combined_sum_average(string $table, int $id, string $base_rrd, str
 		FROM data_template_data AS t1
 		LEFT JOIN $table AS t2 ON t1.local_data_id = t2.local_data_id
 		WHERE t1.data_template_id = ? AND rrd_name = ?",
-		array($base_rrd, $id, $where_rrd));
+		[$base_rrd, $id, $where_rrd]);
 
 	return topx_average_rows($rows);
 }
@@ -392,7 +392,7 @@ function topx_combined_sum_mean(string $table, int $id, string $field_a, string 
 		FROM data_template_data AS t1
 		LEFT JOIN $table AS t2 ON t1.local_data_id = t2.local_data_id
 		WHERE t1.data_template_id = ? AND rrd_name = ?",
-		array($field_b, $id, $field_a));
+		[$field_b, $id, $field_a]);
 
 	return topx_average_rows($rows);
 }
@@ -421,7 +421,7 @@ function topx_combined_result(string $table, int $id, string $base_rrd, string $
 		LEFT JOIN $table AS t2 ON t1.local_data_id = t2.local_data_id
 		WHERE t1.data_template_id = ? AND rrd_name = ?
 		ORDER BY $order_col $dir$limit_clause",
-		array($base_rrd, $base_rrd, $id, $where_rrd));
+		[$base_rrd, $base_rrd, $id, $where_rrd]);
 }
 
 /**
@@ -612,10 +612,10 @@ function topx_compute_ranking(int $ds_key, bool $supported, string $table, strin
 			LEFT JOIN $table AS t2 ON t1.local_data_id = t2.local_data_id
 			WHERE t1.data_template_id = ?";
 
-		$avg = db_fetch_cell_prepared("SELECT AVG(average)$from", array($id));
+		$avg = db_fetch_cell_prepared("SELECT AVG(average)$from", [$id]);
 
 		$result = db_fetch_assoc_prepared("SELECT t1.local_data_id AS ldid, CONCAT(t1.name_cache, ' - ', t2.rrd_name) AS name, t2.average AS xvalue, t2.peak AS xpeak
-			$from ORDER BY $computed_order $dir$limit_clause", array($id));
+			$from ORDER BY $computed_order $dir$limit_clause", [$id]);
 
 		return ['source' => $source, 'rows' => $result, 'avg' => (float) $avg];
 	}
@@ -624,13 +624,13 @@ function topx_compute_ranking(int $ds_key, bool $supported, string $table, strin
 	// a Data Template can carry several independent definitions. Resolve the
 	// definition by its own id, then derive the data template id (via the stored
 	// hash) that locates the data source instances to rank.
-	$source = db_fetch_row_prepared('SELECT * FROM plugin_topx_source WHERE id = ?', array(-1 * $ds_key));
+	$source = db_fetch_row_prepared('SELECT * FROM plugin_topx_source WHERE id = ?', [-1 * $ds_key]);
 
 	if (!is_array($source)) {
 		$source = [];
 	}
 
-	$id = (int) db_fetch_cell_prepared('SELECT id FROM data_template WHERE hash = ?', array($source['hash'] ?? ''));
+	$id = (int) db_fetch_cell_prepared('SELECT id FROM data_template WHERE hash = ?', [$source['hash'] ?? '']);
 
 	$operation = $source['operation'] ?? '';
 	$divisor   = topx_operation_divisor($operation);
@@ -640,20 +640,20 @@ function topx_compute_ranking(int $ds_key, bool $supported, string $table, strin
 	// timeticks to days), so the ranking, table and chart axis all use the
 	// scaled value. Combined and percentage sources fall through to the branches
 	// below.
-	$single = (strpos($operation, '=') !== false) || preg_match('~^[a-z0-9_]+/[0-9.]+$~i', $operation);
+	$single = str_contains($operation, '=') || preg_match('~^[a-z0-9_]+/[0-9.]+$~i', $operation);
 
 	if ($single) {
 		$from = " FROM data_template_data AS t1
 			LEFT JOIN $table AS t2 ON t1.local_data_id = t2.local_data_id
 			WHERE t1.data_template_id = ?";
 
-		$avg    = db_fetch_cell_prepared("SELECT AVG(average) / ?$from", array($divisor, $id));
+		$avg    = db_fetch_cell_prepared("SELECT AVG(average) / ?$from", [$divisor, $id]);
 		$result = db_fetch_assoc_prepared("SELECT t1.local_data_id AS ldid, CONCAT(t1.name_cache, ' - ', t2.rrd_name) AS name, t2.average / ? AS xvalue, t2.peak / ? AS xpeak
-			$from ORDER BY t2.$order $dir$limit_clause", array($divisor, $divisor, $id));
-	} elseif (strpos($operation, '%') !== false) {
+			$from ORDER BY t2.$order $dir$limit_clause", [$divisor, $divisor, $id]);
+	} elseif (str_contains($operation, '%')) {
 		// Percentage "A%B": rank each instance by 100 * B / A. The field names
 		// come from the saved expression, so they are bound, never concatenated.
-		list($denom_rrd, $numer_rrd) = array_pad(explode('%', $operation, 2), 2, '');
+		[$denom_rrd, $numer_rrd] = array_pad(explode('%', $operation, 2), 2, '');
 
 		$columns = "name_cache AS name, t2.local_data_id AS ldid,
 			100 * average / (SELECT average FROM $table WHERE local_data_id = ldid AND rrd_name = ?) AS xvalue,
@@ -663,11 +663,11 @@ function topx_compute_ranking(int $ds_key, bool $supported, string $table, strin
 			LEFT JOIN $table AS t2 ON t1.local_data_id = t2.local_data_id
 			WHERE t1.data_template_id = ? AND rrd_name = ?";
 
-		$result = db_fetch_assoc_prepared("SELECT $columns $from ORDER BY $computed_order $dir$limit_clause", array($denom_rrd, $denom_rrd, $id, $numer_rrd));
+		$result = db_fetch_assoc_prepared("SELECT $columns $from ORDER BY $computed_order $dir$limit_clause", [$denom_rrd, $denom_rrd, $id, $numer_rrd]);
 
 		$xavg = db_fetch_assoc_prepared("SELECT t1.local_data_id AS ldid,
 			100 * average / (SELECT average FROM $table WHERE local_data_id = ldid AND rrd_name = ?) AS xvalue
-			$from", array($denom_rrd, $id, $numer_rrd));
+			$from", [$denom_rrd, $id, $numer_rrd]);
 
 		$avg = topx_average_rows($xavg);
 	} elseif ($operation === 'discards_in+errors_in') {
@@ -679,11 +679,11 @@ function topx_compute_ranking(int $ds_key, bool $supported, string $table, strin
 	} elseif ($operation === 'traffic_in+traffic_out') {
 		$avg    = 8 * topx_combined_sum_average($table, $id, 'traffic_in', 'traffic_out');
 		$result = topx_combined_result($table, $id, 'traffic_in', 'traffic_out', 8, $computed_order, $dir, $limit_clause);
-	} elseif (strpos($operation, '+') !== false) {
+	} elseif (str_contains($operation, '+')) {
 		// Generic two-field sum "A+B": rank by A+B and average the sums across
 		// the instances. Field names come from the saved expression and are
 		// bound inside the helpers, never concatenated.
-		list($field_a, $field_b) = array_pad(explode('+', $operation, 2), 2, '');
+		[$field_a, $field_b] = array_pad(explode('+', $operation, 2), 2, '');
 
 		$avg    = topx_combined_sum_mean($table, $id, $field_a, $field_b);
 		$result = topx_combined_result($table, $id, $field_a, $field_b, 1, $computed_order, $dir, $limit_clause);
@@ -706,9 +706,7 @@ function topx_compute_ranking(int $ds_key, bool $supported, string $table, strin
  * @return string A short label for the chart axis.
  */
 function topx_short_label(string $name): string {
-	$parts = array_values(array_filter(array_map('trim', explode(' - ', $name)), function ($part) {
-		return $part !== '';
-	}));
+	$parts = array_values(array_filter(array_map(trim(...), explode(' - ', $name)), fn($part) => $part !== ''));
 
 	$count = cacti_count($parts);
 
