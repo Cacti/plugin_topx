@@ -4,6 +4,7 @@ All notable changes to the TopX plugin are documented in this file.
 
 ## 1.2
 
+* dev: Sync css/card-widgets.css with the Cacti core Card API stylesheet (Cacti/cacti#9322, Cacti/cacti#9323): add the donut, progress ring, box plot, column chart, multi-line and waffle widgets, a stat change indicator, severity colours for the distribution and mini bars, and a shared series palette
 * dev: Sync css/card-widgets.css with the Cacti core Card API stylesheet (Cacti/cacti#9088, Cacti/cacti#9095): add the card_sparkline() trend line styles
 
 * feature: Upgrade in place from 0.7 without disabling and re-enabling the plugin. The upgrade now also runs from the TopX tab and pages (0.7 never registered `config_arrays`), back-registers the missing hooks, rewrites 0.7's legacy `topx.php,` view realm row, migrates the decimal places into `final_decimals`, and grants the new **Manage TopX Data Sources** realm once, to administrators (holders of Users/Groups) only.
