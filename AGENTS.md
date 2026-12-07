@@ -1,4 +1,4 @@
-# GitHub Copilot Instructions
+# AI Coding Agent Instructions
 
 These instructions are specific to the Cacti **TopX** plugin. General PHP rules for Cacti
 repositories live in [`.github/instructions/php.instructions.md`](.github/instructions/php.instructions.md); this
