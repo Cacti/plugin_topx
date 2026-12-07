@@ -69,10 +69,13 @@ Every directory carries an `index.php` guard that only redirects; copy an existi
 - PHP: tabs for indentation, braces on the same line, a space after control keywords, single
   quotes, short arrays, strict comparisons, scalar type declarations and PHPDoc on `includes/`
   functions (match the surrounding docblocks).
-- JavaScript: ES5-compatible jQuery style as in `js/topx_dashboard.js`; no build step, no modules.
+- JavaScript: ES5-compatible; no build step, no modules. `js/topx_dashboard.js` predates the jQuery
+  rule below and still uses native DOM; apply the rule to new or edited code rather than rewriting
+  that file just to comply.
   Read PHP-provided data from JSON data islands, never by inlining PHP into executable JS.
   - Use jQuery for all JavaScript DOM selection and manipulation, and always reference it through the `$` alias, for example `$('#id')`, `$('.class').addClass('active')`, and `$(document).on('click', '.selector', handler)`.
   - Do not use native DOM APIs to select or manipulate elements (`document.getElementById()`, `document.querySelector()`/`querySelectorAll()`, `getElementsByClassName()`, `innerHTML`, `classList`, `element.style`, `addEventListener()`, and similar), and do not write the long-form `jQuery(...)` in place of `$`.
+  - The rule does not apply to the vendored `js/cards.js` (see below); keep it byte-identical to Cacti core.
 - CSS: theme-neutral, using CSS custom properties and `currentColor`; no per-theme stylesheets.
 - Line endings are LF (`.gitattributes` enforces `eol=lf`).
 - Every PHP/JS/CSS file starts with the repository's GPL v2 header (see `setup.php`) crediting
