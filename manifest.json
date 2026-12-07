@@ -7,6 +7,7 @@
         "screenshots/cacti_topx.png"
     ],
     "expected": [
+        "AGENTS.md",
         "CHANGELOG.md",
         "HOW_TO_ADD_YOUR_DATA.md",
         "INFO",
