@@ -73,9 +73,11 @@ Every directory carries an `index.php` guard that only redirects; copy an existi
   rule below and still uses native DOM; apply the rule to new or edited code rather than rewriting
   that file just to comply.
   Read PHP-provided data from JSON data islands, never by inlining PHP into executable JS.
-  - Use jQuery for all JavaScript DOM selection and manipulation, and always reference it through the `$` alias, for example `$('#id')`, `$('.class').addClass('active')`, and `$(document).on('click', '.selector', handler)`.
-  - Do not use native DOM APIs to select or manipulate elements (`document.getElementById()`, `document.querySelector()`/`querySelectorAll()`, `getElementsByClassName()`, `innerHTML`, `classList`, `element.style`, `addEventListener()`, and similar), and do not write the long-form `jQuery(...)` in place of `$`.
-  - The rule does not apply to the vendored `js/cards.js` (see below); keep it byte-identical to Cacti core.
+  - In new or edited code, use jQuery for DOM selection and manipulation, and always reference it through the `$` alias, for example `$('#id')`, `$('.class').addClass('active')`, and `$(document).on('click', '.selector', handler)`.
+  - In new or edited code, do not use native DOM APIs to select or manipulate elements (`document.getElementById()`, `document.querySelector()`/`querySelectorAll()`, `getElementsByClassName()`, `innerHTML`, `classList`, `element.style`, `addEventListener()`, and similar), and do not write the long-form `jQuery(...)` in place of `$`.
+  - Vendored and third-party libraries are exempt and must not be modified. This includes the libraries bundled with Cacti core (jQuery, jQuery UI, and the other third-party files under `include/js/`). `js/cards.js` is a copy of Cacti core's shared card library (`include/js/cards.js`); keep it identical to core and make changes there.
+  - **Untrusted data:** Insert untrusted or user-supplied values with `.text()` (or `.val()` / `.attr()` for form values and attributes). Use `.html()` only with markup that was already escaped server-side by Cacti's helpers (for example `html_escape()`). `$(el).html(userData)` is the same XSS sink as `innerHTML`.
+  - **jQuery version:** Use the jQuery bundled with Cacti core. Do not add, vendor, or load from a CDN another copy of jQuery or jQuery UI. Cacti `develop` ships jQuery 4.x and Cacti 1.2.x ships jQuery 3.x, so write code that runs on both. Avoid the APIs removed in jQuery 4, such as `$.trim()`, `$.isArray()`, `$.isFunction()`, `$.isNumeric()`, `$.type()`, `$.parseJSON()`, and `$.now()`. Use native equivalents instead, such as `String.prototype.trim()`, `Array.isArray()`, `typeof`, `JSON.parse()`, and `Date.now()`.
 - CSS: theme-neutral, using CSS custom properties and `currentColor`; no per-theme stylesheets.
 - Line endings are LF (`.gitattributes` enforces `eol=lf`).
 - Every PHP/JS/CSS file starts with the repository's GPL v2 header (see `setup.php`) crediting
