@@ -1,7 +1,7 @@
 # GitHub Copilot Instructions
 
 These instructions are specific to the Cacti **TopX** plugin. General PHP rules for Cacti
-repositories live in [`instructions/php.instructions.md`](instructions/php.instructions.md); this
+repositories live in [`.github/instructions/php.instructions.md`](.github/instructions/php.instructions.md); this
 file takes precedence where it is more specific.
 
 ## Priority guidelines
@@ -71,6 +71,8 @@ Every directory carries an `index.php` guard that only redirects; copy an existi
   functions (match the surrounding docblocks).
 - JavaScript: ES5-compatible jQuery style as in `js/topx_dashboard.js`; no build step, no modules.
   Read PHP-provided data from JSON data islands, never by inlining PHP into executable JS.
+  - Use jQuery for all JavaScript DOM selection and manipulation, and always reference it through the `$` alias, for example `$('#id')`, `$('.class').addClass('active')`, and `$(document).on('click', '.selector', handler)`.
+  - Do not use native DOM APIs to select or manipulate elements (`document.getElementById()`, `document.querySelector()`/`querySelectorAll()`, `getElementsByClassName()`, `innerHTML`, `classList`, `element.style`, `addEventListener()`, and similar), and do not write the long-form `jQuery(...)` in place of `$`.
 - CSS: theme-neutral, using CSS custom properties and `currentColor`; no per-theme stylesheets.
 - Line endings are LF (`.gitattributes` enforces `eol=lf`).
 - Every PHP/JS/CSS file starts with the repository's GPL v2 header (see `setup.php`) crediting
