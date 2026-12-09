@@ -39,7 +39,7 @@ function plugin_topx_install(): void {
 	api_plugin_register_hook('topx', 'top_graph_header_tabs',  'topx_show_tab',                'setup.php');
 	api_plugin_register_hook('topx', 'draw_navigation_text',   'topx_draw_navigation_text',    'setup.php');
 
-	api_plugin_register_realm('topx', 'topx.php', 'Plugin TopX - View', 1);
+	api_plugin_register_realm('topx', 'topx.php', 'View TopX Charts', 1);
 	api_plugin_register_realm('topx', 'topx_sources.php', 'Manage TopX Data Sources', 1);
 
 	topx_setup_database();
@@ -263,10 +263,10 @@ function plugin_topx_upgrade() {
 	$old     = db_fetch_cell("SELECT version FROM plugin_config WHERE directory = 'topx'");
 
 	if ($current != $old) {
-		// 0.7 registered the view realm as 'topx.php,' with a different label.
-		// Re-registering matches that legacy row the way core does and rewrites
-		// its file and display name, so later lookups by 'topx.php' find it.
-		api_plugin_register_realm('topx', 'topx.php', 'Plugin TopX - View', 1);
+		// Re-registering matches the existing view realm row the way core does
+		// and rewrites its file and display name: 0.7's legacy 'topx.php,' row
+		// and 1.2's 'Plugin TopX - View' label both become 'View TopX Charts'.
+		api_plugin_register_realm('topx', 'topx.php', 'View TopX Charts', 1);
 
 		$id = db_fetch_cell("SELECT id FROM plugin_config WHERE directory = 'topx'");
 

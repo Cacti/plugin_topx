@@ -30,4 +30,23 @@ describe('topx_config_arrays', function (): void {
 		expect($GLOBALS['topx_filter_arrays'])->toBeArray();
 		expect($GLOBALS['topx_filter_arrays'])->toHaveKey('age');
 	});
+
+	it('places the view realm in Normal User and the management realm in General Administration', function (): void {
+		if (!function_exists('auth_augment_roles')) {
+			function auth_augment_roles($role_name, $files) {
+				$GLOBALS['__test_augmented_roles'][] = [$role_name, $files];
+			}
+		}
+
+		test_set_current_page('graph_view.php');
+
+		$GLOBALS['__test_augmented_roles'] = [];
+
+		topx_config_arrays();
+
+		expect($GLOBALS['__test_augmented_roles'])->toBe([
+			['Normal User', ['topx.php']],
+			['General Administration', ['topx_sources.php']],
+		]);
+	});
 });

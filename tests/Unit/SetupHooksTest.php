@@ -216,7 +216,7 @@ describe('plugin_topx_upgrade', function (): void {
 		// Re-registering 'topx.php' is what lets core match and rewrite 0.7's 'topx.php,' row.
 		expect($GLOBALS['__test_registered_realms'][0])->toMatchArray([
 			'file'        => 'topx.php',
-			'description' => 'Plugin TopX - View',
+			'description' => 'View TopX Charts',
 		]);
 		expect(array_column($GLOBALS['__test_registered_realms'], 'file'))->toContain('topx_sources.php');
 

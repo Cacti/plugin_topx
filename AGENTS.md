@@ -104,7 +104,7 @@ Every directory carries an `index.php` guard that only redirects; copy an existi
   check on any new save path. Expression parts are bound as parameters, never interpolated.
 - **Input**: use `get_filter_request_var()` / `get_request_var()` / `get_nfilter_request_var()`;
   never `$_GET`/`$_POST`/`$_REQUEST`. Validate against the arrays in `includes/arrays.php`.
-- **Authorization**: `topx.php` requires the **Plugin TopX - View** realm; `topx_sources.php`
+- **Authorization**: `topx.php` requires the **View TopX Charts** realm; `topx_sources.php`
   requires **Manage TopX Data Sources**. Check realms server-side for every action, including AJAX.
 - **CSRF**: state-changing requests (layout save, refresh save, source save/delete/import) go
   through Cacti's CSRF protection; AJAX posts include `__csrf_magic: csrfMagicToken`.
