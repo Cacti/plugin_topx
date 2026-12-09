@@ -64,6 +64,35 @@ function topx_filter_arrays(): array {
 }
 
 /**
+ * Replaces the TopX realm labels core loaded into $user_auth_realms with their
+ * translations. plugin_realms keeps the English names, and core's role sections
+ * render $user_auth_realms without the plugin's text domain, so this is the
+ * only way the labels appear translated there. Core loads the plugin realms in
+ * its internal config_arrays callback, which runs before plugin hooks.
+ *
+ * @return void
+ *
+ * @global array $user_auth_realms          Realm id => display label.
+ * @global array $user_auth_realm_filenames Page filename => realm id.
+ */
+function topx_translate_realms(): void {
+	global $user_auth_realms, $user_auth_realm_filenames;
+
+	$labels = [
+		'topx.php'         => __('View TopX Charts', 'topx'),
+		'topx_sources.php' => __('Manage TopX Data Sources', 'topx'),
+	];
+
+	foreach ($labels as $file => $label) {
+		$realm_id = $user_auth_realm_filenames[$file] ?? null;
+
+		if ($realm_id !== null && isset($user_auth_realms[$realm_id])) {
+			$user_auth_realms[$realm_id] = $label;
+		}
+	}
+}
+
+/**
  * Config_arrays plugin hook. Publishes the TopX filter option arrays as
  * globals so they are available to any Cacti code that consumes plugin
  * configuration arrays, places the plugin's realms into the Cacti user roles
@@ -88,12 +117,7 @@ function topx_config_arrays(): void {
 
 	$topx_filter_arrays = topx_filter_arrays();
 
-	// Core translates plugin realm names with __($display, 'topx') but stores
-	// them untranslated, so list them here for xgettext to extract into the pot.
-	$realm_array = [
-		__('View TopX Charts', 'topx'),
-		__('Manage TopX Data Sources', 'topx'),
-	];
+	topx_translate_realms();
 
 	// The role names are Cacti-core labels, so they stay in the default domain.
 	if (function_exists('auth_augment_roles')) {

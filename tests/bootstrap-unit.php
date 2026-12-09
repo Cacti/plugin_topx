@@ -333,6 +333,12 @@ if (!function_exists('api_user_realm_auth')) {
 	}
 }
 
+if (!function_exists('auth_augment_roles')) {
+	function auth_augment_roles($role_name, $files) {
+		$GLOBALS['__test_augmented_roles'][] = [$role_name, $files];
+	}
+}
+
 if (!function_exists('raise_message')) {
 	function raise_message($i, $t = '', $l = 0) {
 		if (isset($GLOBALS['__test_raise_message'])) {
