@@ -18,6 +18,14 @@ describe('topx_filter_arrays', function (): void {
 });
 
 describe('topx_config_arrays', function (): void {
+	beforeEach(function (): void {
+		$GLOBALS['__test_augmented_roles'] = [];
+	});
+
+	afterEach(function (): void {
+		unset($GLOBALS['user_auth_realms'], $GLOBALS['user_auth_realm_filenames']);
+	});
+
 	it('publishes the filter arrays as a global', function (): void {
 		// Keep the upgrade trigger a no-op off relevant pages so this unit test
 		// stays focused on the published arrays.
@@ -29,5 +37,53 @@ describe('topx_config_arrays', function (): void {
 
 		expect($GLOBALS['topx_filter_arrays'])->toBeArray();
 		expect($GLOBALS['topx_filter_arrays'])->toHaveKey('age');
+	});
+
+	it('places the view realm in Normal User and the management realm in General Administration', function (): void {
+		test_set_current_page('graph_view.php');
+
+		topx_config_arrays();
+
+		expect($GLOBALS['__test_augmented_roles'])->toBe([
+			['Normal User', ['topx.php']],
+			['General Administration', ['topx_sources.php']],
+		]);
+	});
+
+	it('replaces the loaded TopX realm labels with their translations', function (): void {
+		test_set_current_page('graph_view.php');
+
+		$GLOBALS['user_auth_realms'] = [
+			7   => 'View Graphs',
+			105 => 'stored view label',
+			106 => 'stored management label',
+			107 => 'Other Plugin Realm',
+		];
+		$GLOBALS['user_auth_realm_filenames'] = [
+			'graph_view.php'   => 7,
+			'topx.php'         => 105,
+			'topx_sources.php' => 106,
+			'other.php'        => 107,
+		];
+
+		topx_config_arrays();
+
+		expect($GLOBALS['user_auth_realms'])->toBe([
+			7   => 'View Graphs',
+			105 => 'View TopX Charts',
+			106 => 'Manage TopX Data Sources',
+			107 => 'Other Plugin Realm',
+		]);
+	});
+
+	it('leaves the realm labels alone when the TopX realms are not loaded', function (): void {
+		test_set_current_page('graph_view.php');
+
+		$GLOBALS['user_auth_realms']          = [7 => 'View Graphs'];
+		$GLOBALS['user_auth_realm_filenames'] = ['graph_view.php' => 7, 'topx.php' => 105];
+
+		topx_config_arrays();
+
+		expect($GLOBALS['user_auth_realms'])->toBe([7 => 'View Graphs']);
 	});
 });

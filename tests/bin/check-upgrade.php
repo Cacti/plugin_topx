@@ -85,7 +85,7 @@ $view = db_fetch_row("SELECT id, file, display FROM plugin_realms WHERE plugin =
 
 topx_check(cacti_sizeof($view) && (int) $view['id'] === $legacy_realm, 'the legacy view realm row is kept, not duplicated');
 topx_check(($view['file'] ?? '') === 'topx.php', "the view realm file is normalized to 'topx.php'");
-topx_check(($view['display'] ?? '') === 'Plugin TopX - View', 'the view realm label is updated');
+topx_check(($view['display'] ?? '') === 'View TopX Charts', 'the view realm label is updated');
 
 $mgmt = (int) db_fetch_cell("SELECT id FROM plugin_realms WHERE plugin = 'topx' AND file = 'topx_sources.php'");
 

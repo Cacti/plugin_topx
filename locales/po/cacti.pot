@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-11-10 20:14-0500\n"
+"POT-Creation-Date: 2026-12-09 17:35-0500\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: Cacti Developers <developers@cacti.net>>\n"
 "Language-Team: Cacti Developers <developers@cacti.net>\n"
@@ -88,6 +88,22 @@ msgstr ""
 
 #: includes/arrays.php includes/dashboard.php
 msgid "Peak"
+msgstr ""
+
+#: includes/arrays.php
+msgid "View TopX Charts"
+msgstr ""
+
+#: includes/arrays.php
+msgid "Manage TopX Data Sources"
+msgstr ""
+
+#: includes/arrays.php
+msgid "Normal User"
+msgstr ""
+
+#: includes/arrays.php
+msgid "General Administration"
 msgstr ""
 
 #: includes/arrays.php

@@ -54,7 +54,7 @@ chart, summary tiles, average/peak gauges and a value distribution:
 3. Enable the plugin (Console → Plugin Management).
 4. Enable DS Stats if it is not already active.
 
-Users who are not administrators need the **Plugin TopX - View** realm to open
+Users who are not administrators need the **View TopX Charts** realm to open
 the TopX page, and the **Manage TopX Data Sources** realm to manage source
 definitions.
 

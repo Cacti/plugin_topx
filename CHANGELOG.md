@@ -2,6 +2,10 @@
 
 All notable changes to the TopX plugin are documented in this file.
 
+## 1.3
+
+* issue: Rename the **Plugin TopX - View** realm to **View TopX Charts** and list it under the **Normal User** role on the user/group Permissions tab; list **Manage TopX Data Sources** under **General Administration**. Existing grants are kept, and both realm names are now translatable.
+
 ## 1.2
 
 * dev: Sync css/card-widgets.css with the Cacti core Card API stylesheet (Cacti/cacti#9322, Cacti/cacti#9323): add the donut, progress ring, box plot, column chart, multi-line and waffle widgets, a stat change indicator, severity colours for the distribution and mini bars, and a shared series palette
