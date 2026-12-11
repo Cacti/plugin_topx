@@ -118,8 +118,10 @@ and each render checks the **View TopX Charts** realm (`topx.php`) for that
 user. A user without the realm sees a grey "You do not have permission to view
 TopX." notice and no data, even if granted the panel in Intropage. If an
 earlier build registered the panels as `PANEL_SYSTEM`, the sync re-registers
-them and deletes their shared (user 0) render and its dashboard placements, so
-users with the realm add the panels again.
+them as `PANEL_USER` and gives every user who placed one a result row of their
+own, moving their dashboard placements onto it with the same position and
+height. It then deletes the shared (user 0) render and its cached renders. The
+next poller run fills the per-user rows through the realm check.
 
 Every panel declares a `site` request variable (type `numeric_list` when the
 installed Intropage supports it, otherwise `string`; default `-1`):

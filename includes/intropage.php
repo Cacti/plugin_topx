@@ -213,7 +213,7 @@ function topx_intropage_sync(bool $force = false): void {
 
 			cacti_log('WARNING: TopX could not register Intropage panel ' . $panel['panel_id'] . ': ' . implode(' ', (array) $result), false, 'TOPX');
 		} elseif (isset($levels[$panel['panel_id']]) && $levels[$panel['panel_id']] === 0 && (int) $panel['level'] !== 0) {
-			topx_intropage_drop_shared_render($panel['panel_id']);
+			topx_intropage_migrate_system_rows($panel['panel_id']);
 		}
 	}
 
@@ -223,35 +223,96 @@ function topx_intropage_sync(bool $force = false): void {
 }
 
 /**
- * Drops the shared (user 0) render of a panel that earlier releases registered
- * as PANEL_SYSTEM. Intropage's registration update keeps that row, so without
- * this it would still serve the fleet-wide render to everyone it was placed
- * for, bypassing the per-user realm check. Its dashboard placements go with it;
- * users with the TopX realm add the per-user panel again.
+ * Moves a panel that an earlier build registered as PANEL_SYSTEM to per-user
+ * results without losing anyone's dashboard layout. The shared user 0 row would
+ * keep serving every viewer the fleet-wide render, bypassing the realm check,
+ * but dashboards place the panel by that row's id. So each user who placed it
+ * gets (or reuses) a result row of their own, due at once so the next poller
+ * run fills it through the realm-checked update; their placements move onto it
+ * keeping position and height; then the shared row, its leftover placements
+ * and its cached renders go. Idempotent, and a no-op on Intropage schemas
+ * without the tables involved.
  *
  * @param string $panel_id The panel id.
  *
  * @return void
  */
-function topx_intropage_drop_shared_render(string $panel_id): void {
-	$rows = db_fetch_assoc_prepared('SELECT id
+function topx_intropage_migrate_system_rows(string $panel_id): void {
+	if (!db_table_exists('plugin_intropage_panel_data')) {
+		return;
+	}
+
+	// Optional columns of older Intropage schemas, copied when present.
+	$optional = array_values(array_filter(['trend_interval', 'height'], static fn(string $column): bool => db_column_exists('plugin_intropage_panel_data', $column)));
+	$columns  = array_merge(['priority', 'refresh_interval'], $optional);
+
+	$shared = db_fetch_assoc_prepared('SELECT id, ' . implode(', ', $columns) . '
 		FROM plugin_intropage_panel_data
 		WHERE panel_id = ?
 		AND user_id = 0',
 		[$panel_id]);
 
-	foreach ($rows as $row) {
-		db_execute_prepared('DELETE FROM plugin_intropage_panel_dashboard
-			WHERE panel_id = ?',
+	$own = array_column(db_fetch_assoc_prepared('SELECT id, user_id
+		FROM plugin_intropage_panel_data
+		WHERE panel_id = ?
+		AND user_id > 0',
+		[$panel_id]), 'id', 'user_id');
+
+	$placements = db_table_exists('plugin_intropage_panel_dashboard');
+	$cache      = db_table_exists('plugin_intropage_panel_render_cache');
+
+	foreach ($shared as $row) {
+		$users = $placements ? db_fetch_assoc_prepared('SELECT DISTINCT user_id
+			FROM plugin_intropage_panel_dashboard
+			WHERE panel_id = ?
+			AND user_id > 0',
+			[$row['id']]) : [];
+
+		foreach ($users as $user) {
+			$user_id = (int) $user['user_id'];
+
+			if (!isset($own[$user_id])) {
+				$values = [$panel_id, $user_id];
+
+				foreach ($columns as $column) {
+					$values[] = $row[$column];
+				}
+
+				$values[] = (int) $row['refresh_interval'] + 1;
+
+				db_execute_prepared("INSERT INTO plugin_intropage_panel_data
+					(panel_id, user_id, data, alarm, " . implode(', ', $columns) . ", last_update)
+					VALUES (?, ?, '', 'grey', " . implode(', ', array_fill(0, cacti_sizeof($columns), '?')) . ', DATE_SUB(NOW(), INTERVAL ? SECOND))',
+					$values);
+
+				$own[$user_id] = (int) db_fetch_insert_id();
+			}
+
+			// IGNORE: the user may already place their own row on that dashboard.
+			db_execute_prepared('UPDATE IGNORE plugin_intropage_panel_dashboard
+				SET panel_id = ?
+				WHERE panel_id = ?
+				AND user_id = ?',
+				[(int) $own[$user_id], (int) $row['id'], $user_id]);
+		}
+
+		if ($placements) {
+			db_execute_prepared('DELETE FROM plugin_intropage_panel_dashboard
+				WHERE panel_id = ?',
+				[(int) $row['id']]);
+		}
+
+		if ($cache) {
+			db_execute_prepared('DELETE FROM plugin_intropage_panel_render_cache
+				WHERE panel_data_id = ?',
+				[(int) $row['id']]);
+		}
+
+		db_execute_prepared('DELETE FROM plugin_intropage_panel_data
+			WHERE id = ?',
 			[(int) $row['id']]);
 	}
-
-	db_execute_prepared('DELETE FROM plugin_intropage_panel_data
-		WHERE panel_id = ?
-		AND user_id = 0',
-		[$panel_id]);
 }
-
 /**
  * Whether a user holds the "View TopX Charts" realm (topx.php), the same check
  * the TopX pages apply. Works without a session, so the poller can render a

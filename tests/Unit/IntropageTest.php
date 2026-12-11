@@ -20,8 +20,92 @@ function topx_test_intropage_reset(): void {
 		$GLOBALS['__test_db_fetch_assoc'],
 		$GLOBALS['__test_db_fetch_assoc_prepared'],
 		$GLOBALS['__test_db_fetch_row_prepared'],
-		$GLOBALS['__test_db_fetch_cell_prepared']
+		$GLOBALS['__test_db_fetch_cell_prepared'],
+		$GLOBALS['__test_db_execute_prepared'],
+		$GLOBALS['__test_db_column_exists'],
+		$GLOBALS['__test_table_exists'],
+		$GLOBALS['__test_insert_id']
 	);
+}
+
+/**
+ * An in-memory stand-in for Intropage's panel data, placement and render cache
+ * tables, answering the queries of topx_intropage_migrate_system_rows().
+ * Summary is placed from the shared row 41 by user 4 (twice) and user 9, who
+ * already has a row of their own (50).
+ */
+function topx_test_fake_intropage_db(array $missing_columns = [], array $missing_tables = []): object {
+	$db = new stdClass();
+
+	$db->data = [
+		41 => ['id' => 41, 'panel_id' => 'topx_fleet_summary', 'user_id' => 0, 'priority' => 3, 'refresh_interval' => 300, 'trend_interval' => 0, 'height' => 'double'],
+		50 => ['id' => 50, 'panel_id' => 'topx_fleet_summary', 'user_id' => 9, 'priority' => 3, 'refresh_interval' => 300, 'trend_interval' => 0, 'height' => 'normal'],
+	];
+
+	$db->placements = [
+		['user_id' => 4, 'dashboard_id' => 1, 'panel_id' => 41, 'priority' => 2, 'height' => 'triple'],
+		['user_id' => 4, 'dashboard_id' => 2, 'panel_id' => 41, 'priority' => 5, 'height' => null],
+		['user_id' => 9, 'dashboard_id' => 1, 'panel_id' => 41, 'priority' => 1, 'height' => 'normal'],
+	];
+
+	$db->cache = [['panel_data_id' => 41]];
+
+	$GLOBALS['__test_table_exists'] = array_fill_keys(array_diff(['plugin_intropage_panel_data', 'plugin_intropage_panel_dashboard', 'plugin_intropage_panel_render_cache'], $missing_tables), true);
+
+	$GLOBALS['__test_db_column_exists'] = fn($table, $column) => !in_array($column, $missing_columns, true);
+
+	$GLOBALS['__test_db_fetch_assoc_prepared'] = function ($sql, $p) use ($db) {
+		if (str_contains($sql, 'FROM plugin_intropage_panel_dashboard')) {
+			$users = array_column(array_filter($db->placements, fn($row) => $row['panel_id'] === (int) $p[0] && $row['user_id'] > 0), 'user_id');
+
+			return array_map(fn($user) => ['user_id' => $user], array_values(array_unique($users)));
+		}
+
+		if (str_contains($sql, 'FROM plugin_intropage_panel_data')) {
+			$shared = str_contains($sql, 'user_id = 0');
+
+			return array_values(array_filter($db->data, fn($row) => $row['panel_id'] === $p[0] && ($shared ? $row['user_id'] === 0 : $row['user_id'] > 0)));
+		}
+
+		return [];
+	};
+
+	$GLOBALS['__test_db_execute_prepared'] = function ($sql, $p) use ($db) {
+		$GLOBALS['__test_db_calls'][] = ['fn' => 'db_execute_prepared', 'sql' => $sql, 'params' => $p];
+
+		if (str_starts_with($sql, 'INSERT INTO plugin_intropage_panel_data')) {
+			preg_match('/alarm, (.*), last_update\)/', $sql, $matches);
+
+			$id  = 100 + cacti_count($db->data) - 2;
+			$row = ['id' => $id, 'panel_id' => $p[0], 'user_id' => $p[1]];
+
+			foreach (explode(', ', $matches[1]) as $index => $column) {
+				$row[$column] = $p[2 + $index];
+			}
+
+			$db->data[$id] = $row;
+
+			$GLOBALS['__test_insert_id'] = $id;
+		} elseif (str_starts_with($sql, 'UPDATE IGNORE plugin_intropage_panel_dashboard')) {
+			foreach ($db->placements as &$row) {
+				if ($row['panel_id'] === $p[1] && $row['user_id'] === $p[2]) {
+					$row['panel_id'] = $p[0];
+				}
+			}
+
+			unset($row);
+		} elseif (str_starts_with($sql, 'DELETE FROM plugin_intropage_panel_dashboard')) {
+			$db->placements = array_values(array_filter($db->placements, fn($row) => $row['panel_id'] !== $p[0]));
+		} elseif (str_starts_with($sql, 'DELETE FROM plugin_intropage_panel_render_cache')) {
+			$db->cache = array_values(array_filter($db->cache, fn($row) => $row['panel_data_id'] !== $p[0]));
+		} elseif (str_starts_with($sql, 'DELETE FROM plugin_intropage_panel_data')) {
+			unset($db->data[$p[0]]);
+		}
+
+		return true;
+	};
+
+	return $db;
 }
 
 function topx_test_intropage_sources(array $sources): void {
@@ -205,28 +289,52 @@ describe('topx_intropage_sync', function (): void {
 		expect($GLOBALS['__test_set_config_option_calls'][0]['value'])->toMatch('/^[0-9a-f]{64}$/');
 	});
 
-	it('drops the shared render of a panel that changes from PANEL_SYSTEM to PANEL_USER', function (): void {
+	it('moves the placements of a former PANEL_SYSTEM panel onto per-user rows', function (): void {
 		$GLOBALS['__test_intropage_registrations'] = [
 			['panel_id' => 'topx_fleet_summary', 'enabled' => '1', 'level' => '0'],
 			['panel_id' => 'topx_fleet_uptime', 'enabled' => '1', 'level' => '1'],
 		];
 
-		$GLOBALS['__test_db_fetch_assoc_prepared'] = function ($sql, $p) {
-			return str_contains($sql, 'FROM plugin_intropage_panel_data') ? [['id' => 41]] : [];
-		};
+		$db = topx_test_fake_intropage_db();
 
 		topx_intropage_sync();
 
-		$deletes = array_values(array_filter($GLOBALS['__test_db_calls'], fn($call) => str_starts_with($call['sql'], 'DELETE')));
+		// The shared row and its cached render are gone; user 9 reuses their row.
+		expect(array_column($db->data, 'user_id', 'id'))->toBe([50 => 9, 100 => 4]);
+		expect($db->cache)->toBe([]);
+		expect($db->data[100])->toMatchArray(['panel_id' => 'topx_fleet_summary', 'priority' => 3, 'refresh_interval' => 300, 'trend_interval' => 0, 'height' => 'double']);
 
-		expect($deletes)->toHaveCount(2);
-		expect($deletes[0]['sql'])->toContain('DELETE FROM plugin_intropage_panel_dashboard');
-		expect($deletes[0]['params'])->toBe([41]);
-		expect($deletes[1]['sql'])->toContain('DELETE FROM plugin_intropage_panel_data');
-		expect($deletes[1]['sql'])->toContain('AND user_id = 0');
-		expect($deletes[1]['params'])->toBe(['topx_fleet_summary']);
+		// Every placement survives with its dashboard, position and height.
+		expect($db->placements)->toBe([
+			['user_id' => 4, 'dashboard_id' => 1, 'panel_id' => 100, 'priority' => 2, 'height' => 'triple'],
+			['user_id' => 4, 'dashboard_id' => 2, 'panel_id' => 100, 'priority' => 5, 'height' => null],
+			['user_id' => 9, 'dashboard_id' => 1, 'panel_id' => 50, 'priority' => 1, 'height' => 'normal'],
+		]);
+
+		// A second run finds no shared row and changes nothing.
+		$before = [$db->data, $db->placements];
+
+		topx_intropage_migrate_system_rows('topx_fleet_summary');
+
+		expect([$db->data, $db->placements])->toBe($before);
 	});
 
+	it('migrates on an older Intropage schema and skips missing tables', function (): void {
+		$db = topx_test_fake_intropage_db(['trend_interval', 'height'], ['plugin_intropage_panel_render_cache']);
+
+		topx_intropage_migrate_system_rows('topx_fleet_summary');
+
+		expect($db->data[100])->not->toHaveKey('height');
+		expect($db->cache)->toBe([['panel_data_id' => 41]]);
+		expect(array_column($db->placements, 'panel_id'))->toBe([100, 100, 50]);
+
+		$GLOBALS['__test_table_exists'] = [];
+		$GLOBALS['__test_db_calls']     = [];
+
+		topx_intropage_migrate_system_rows('topx_fleet_summary');
+
+		expect($GLOBALS['__test_db_calls'])->toBe([]);
+	});
 	it('keeps the enabled state of panels that are already registered', function (): void {
 		$GLOBALS['__test_intropage_registrations'] = [
 			['panel_id' => 'topx_fleet_summary', 'enabled' => '0'],

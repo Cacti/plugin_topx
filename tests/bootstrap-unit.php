@@ -125,6 +125,12 @@ if (!function_exists('db_fetch_cell_prepared')) {
 	}
 }
 
+if (!function_exists('db_fetch_insert_id')) {
+	function db_fetch_insert_id() {
+		return $GLOBALS['__test_insert_id'] ?? 0;
+	}
+}
+
 if (!function_exists('db_index_exists')) {
 	function db_index_exists($t, $i) {
 		return false;
