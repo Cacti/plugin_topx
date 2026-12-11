@@ -766,7 +766,7 @@ function topx_overview_card_body(string $key, ?array $sites = null, bool $embed 
 	$composite = topx_overview_parse_composite_key($key);
 
 	if ($composite !== null) {
-		return topx_overview_datasource_card_body($composite['ds_key'], $composite['card'], $sites, [], $lines);
+		return topx_overview_datasource_card_body($composite['ds_key'], $composite['card'], $sites);
 	}
 
 	ob_start();
@@ -873,7 +873,9 @@ function topx_overview_card_body(string $key, ?array $sites = null, bool $embed 
 		case 'types':
 			$list = topx_get_ds_list($sites);
 
-			if (topx_overview_supported_only()) {
+			// An embedded (shared Intropage) panel lists every type regardless
+			// of the viewer's Overview "Supported" preference.
+			if (!$embed && topx_overview_supported_only()) {
 				$list = array_filter($list, static fn(array $entry): bool => ($entry['supported'] ?? 'false') === 'true');
 			}
 
@@ -926,14 +928,11 @@ function topx_overview_card_body(string $key, ?array $sites = null, bool $embed 
  *
  * @param int    $ds_key   The signed data source key parsed from the card key.
  * @param string $card     The drilldown card key (rankings, chart, ...).
- * @param int[]  $sites    The normalized site ids (empty for All Sites).
- * @param array  $override Filter entries (records, span) replacing the
- *                         Overview's own, e.g. for an Intropage panel.
- * @param int|null $lines  A row budget the body must fit; null for no limit.
+ * @param int[]  $sites  The normalized site ids (empty for All Sites).
  *
  * @return string The rendered card body, or an empty-state message.
  */
-function topx_overview_datasource_card_body(int $ds_key, string $card, array $sites = [], array $override = [], ?int $lines = null): string {
+function topx_overview_datasource_card_body(int $ds_key, string $card, array $sites = []): string {
 	$list = topx_get_ds_list();
 
 	if (!array_key_exists($ds_key, $list) || ($list[$ds_key]['supported'] ?? 'false') !== 'true') {
@@ -950,7 +949,7 @@ function topx_overview_datasource_card_body(int $ds_key, string $card, array $si
 		'entry'     => $list[$ds_key],
 	];
 
-	return topx_drilldown_card_body($card, $ds, array_merge(topx_overview_card_filter($list[$ds_key]), $override), $sites, $lines);
+	return topx_drilldown_card_body($card, $ds, topx_overview_card_filter($list[$ds_key]), $sites);
 }
 
 /**
@@ -1354,15 +1353,17 @@ function topx_drilldown_format(float $value, array $source, bool $supported): st
  *                           the Overview TopX selector instead of the drilldown's.
  * @param int[]      $sites  The normalized site ids (empty for All Sites).
  * @param int|null   $lines  A row budget the body must fit; null for no limit.
+ * @param array|null $payload A topx_drilldown_payload() result the caller
+ *                            already computed for this filter, to reuse.
  *
  * @return string The card body HTML.
  */
-function topx_drilldown_card_body(string $key, array $ds, ?array $filter = null, array $sites = [], ?int $lines = null): string {
+function topx_drilldown_card_body(string $key, array $ds, ?array $filter = null, array $sites = [], ?int $lines = null, ?array $payload = null): string {
 	global $config;
 
 	$filter ??= topx_dashboard_drill_filter((string) ($ds['entry']['sorting'] ?? 'desc'));
 
-	$payload = topx_drilldown_payload($ds, $filter, $sites);
+	$payload ??= topx_drilldown_payload($ds, $filter, $sites);
 	$source  = $payload['source'];
 	$rows    = $payload['rows'];
 

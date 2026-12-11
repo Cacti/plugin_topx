@@ -165,8 +165,10 @@ function topx_intropage_css_link(): string {
  * Registers the TopX panels with Intropage. Cheap when nothing changed: the
  * definitions and plugin version are hashed and the work is skipped while the
  * stored hash and the registered panel count still match. Panels of data
- * sources that no longer exist are unregistered. Called on install (forced)
- * and from the poller_bottom hook.
+ * sources that no longer exist are unregistered. A panel that is already
+ * registered keeps its enabled state, so a re-sync never re-enables a panel an
+ * administrator disabled; only new panels start enabled. Called on install
+ * (forced) and from the poller_bottom hook.
  *
  * @param bool $force Register even when the stored hash matches.
  *
@@ -179,7 +181,13 @@ function topx_intropage_sync(bool $force = false): void {
 
 	$panels     = topx_intropage_panels();
 	$hash       = sha1(json_encode($panels) . topx_intropage_version());
-	$registered = array_column(intropage_get_panel_registrations('topx'), 'panel_id');
+	$enabled = [];
+
+	foreach (intropage_get_panel_registrations('topx') as $row) {
+		$enabled[$row['panel_id']] = (bool) ($row['enabled'] ?? true);
+	}
+
+	$registered = array_keys($enabled);
 
 	if (!$force && read_config_option('topx_intropage_sync') === $hash && cacti_sizeof($registered) === cacti_sizeof($panels)) {
 		return;
@@ -192,6 +200,10 @@ function topx_intropage_sync(bool $force = false): void {
 	$ok = true;
 
 	foreach ($panels as $panel) {
+		if (isset($enabled[$panel['panel_id']])) {
+			$panel['enabled'] = $enabled[$panel['panel_id']];
+		}
+
 		$result = intropage_register_panel($panel);
 
 		if ($result !== true) {
@@ -240,24 +252,31 @@ function topx_intropage_alarm(string $severity): string {
 
 /**
  * The worst health band among a data source's ranked rows, for sources that
- * define Normal/Warning/Alert thresholds.
+ * define Normal/Warning/Alert thresholds. Rows without a DS Stats sample (a
+ * null value, e.g. the template's own row or a device not yet sampled) are
+ * skipped rather than counted as zero.
  *
  * @param array $payload A topx_drilldown_payload() result.
  *
- * @return string 'alert', 'warning', 'normal' or 'none' without thresholds or rows.
+ * @return string 'alert', 'warning', 'normal' or 'none' without thresholds or
+ *                measured rows.
  */
 function topx_intropage_severity(array $payload): string {
-	if (!cacti_sizeof($payload['rows']) || !topx_source_has_range($payload['source'])) {
+	if (!topx_source_has_range($payload['source'])) {
 		return 'none';
 	}
 
 	$rank  = ['normal' => 0, 'warning' => 1, 'alert' => 2];
-	$worst = 'normal';
+	$worst = 'none';
 
 	foreach ($payload['rows'] as $row) {
-		$band = topx_range_class((float) ($row['xvalue'] ?? 0), $payload['source']);
+		if (!isset($row['xvalue'])) {
+			continue;
+		}
 
-		if (isset($rank[$band]) && $rank[$band] > $rank[$worst]) {
+		$band = topx_range_class((float) $row['xvalue'], $payload['source']);
+
+		if (isset($rank[$band]) && ($worst === 'none' || $rank[$band] > $rank[$worst])) {
 			$worst = $band;
 		}
 	}
@@ -282,8 +301,9 @@ function topx_intropage_lines(array $panel, int $user_id): int {
 /**
  * Renders a TopX panel's body and severity within a row budget. Fixed cards
  * reuse the Overview card renderer in embed mode; data source panels reuse the
- * Overview's composite Rankings card over the last day, showing as many top
- * rows as fit. Cut tables end with a "+N more" line.
+ * drilldown Rankings card over the last day, showing as many top rows as fit,
+ * and take their alarm from the same ranking. Cut tables end with a "+N more"
+ * line.
  *
  * @param string $panel_id The panel id.
  * @param int[]  $sites    The normalized site ids (empty for All Sites).
@@ -297,19 +317,21 @@ function topx_intropage_render(string $panel_id, array $sites, int $lines = 5): 
 	}
 
 	if (preg_match('/^topx_fleet_src_([0-9]+)$/', $panel_id, $matches)) {
-		$ds_key   = -1 * (int) $matches[1];
-		$override = ['records' => 0, 'span' => 86400];
-		$html     = topx_overview_datasource_card_body($ds_key, 'rankings', $sites, $override, $lines);
-		$list     = topx_get_ds_list();
-		$severity = 'none';
+		$ds_key = -1 * (int) $matches[1];
+		$list   = topx_get_ds_list();
 
-		if (isset($list[$ds_key]) && $list[$ds_key]['supported'] === 'true') {
-			$ds = ['key' => $ds_key, 'supported' => true, 'entry' => $list[$ds_key]];
-
-			$severity = topx_intropage_severity(topx_drilldown_payload($ds, array_merge(topx_overview_card_filter($list[$ds_key]), $override), $sites));
+		if (!isset($list[$ds_key]) || $list[$ds_key]['supported'] !== 'true') {
+			return ['html' => '<p class="ccEmpty">' . __esc('This data source is no longer available.', 'topx') . '</p>', 'severity' => 'none'];
 		}
 
-		return ['html' => $html, 'severity' => $severity];
+		$ds      = ['key' => $ds_key, 'supported' => true, 'entry' => $list[$ds_key]];
+		$filter  = array_merge(topx_overview_card_filter($list[$ds_key]), ['records' => 0, 'span' => 86400]);
+		$payload = topx_drilldown_payload($ds, $filter, $sites);
+
+		return [
+			'html'     => topx_drilldown_card_body('rankings', $ds, $filter, $sites, $lines, $payload),
+			'severity' => topx_intropage_severity($payload),
+		];
 	}
 
 	$key = substr($panel_id, strlen('topx_fleet_'));
@@ -325,7 +347,10 @@ function topx_intropage_render(string $panel_id, array $sites, int $lines = 5): 
  * Intropage update_func for every TopX panel. TopX panels are PANEL_SYSTEM
  * panels, so they render fleet-wide and Intropage's panel grants control who
  * sees them. A Site selection passed by Intropage in $panel['vars']['site']
- * (an array of ints or a comma list) scopes the device-based figures.
+ * (an array of ints or a comma list) scopes the device-based figures; such a
+ * filtered render is marked transient, so Intropage's save_panel_result()
+ * buffers it for the current request instead of overwriting the shared,
+ * fleet-wide stored result.
  *
  * @param array $panel   The Intropage panel (panel_id, id, vars, ...).
  * @param int   $user_id The user the panel is rendered for (0 from the poller).
@@ -347,6 +372,10 @@ function topx_intropage_update(array $panel, int $user_id): void {
 
 	$panel['data']  = $html;
 	$panel['alarm'] = topx_intropage_alarm($result['severity']);
+
+	if (cacti_sizeof($sites)) {
+		$panel['transient'] = true;
+	}
 
 	save_panel_result($panel, $user_id);
 }

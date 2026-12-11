@@ -199,6 +199,21 @@ describe('topx_intropage_sync', function (): void {
 		unset($GLOBALS['__test_intropage_numeric_list']);
 	});
 
+	it('keeps the enabled state of panels that are already registered', function (): void {
+		$GLOBALS['__test_intropage_registrations'] = [
+			['panel_id' => 'topx_fleet_summary', 'enabled' => '0'],
+			['panel_id' => 'topx_fleet_uptime', 'enabled' => '1'],
+		];
+
+		topx_intropage_sync();
+
+		$enabled = array_column($GLOBALS['__test_intropage_registered'], 'enabled', 'panel_id');
+
+		expect($enabled['topx_fleet_summary'])->toBeFalse();
+		expect($enabled['topx_fleet_uptime'])->toBeTrue();
+		expect($enabled['topx_fleet_src_3'])->toBeTrue();
+	});
+
 	it('unregisters every TopX panel', function (): void {
 		topx_intropage_unregister();
 
@@ -231,6 +246,14 @@ describe('topx_intropage_alarm and severity', function (): void {
 		expect(topx_intropage_severity(['rows' => [['xvalue' => 10]], 'source' => $source]))->toBe('normal');
 		expect(topx_intropage_severity(['rows' => [], 'source' => $source]))->toBe('none');
 		expect(topx_intropage_severity(['rows' => [['xvalue' => 10]], 'source' => []]))->toBe('none');
+	});
+
+	it('skips rows without a DS Stats sample', function (): void {
+		$decreasing = ['range_type' => 1, 'range_normal' => 50, 'range_warning' => 25, 'range_alert' => 10];
+
+		expect(topx_intropage_severity(['rows' => [['xvalue' => 60], ['xvalue' => null]], 'source' => $decreasing]))->toBe('normal');
+		expect(topx_intropage_severity(['rows' => [['xvalue' => null]], 'source' => $decreasing]))->toBe('none');
+		expect(topx_intropage_severity(['rows' => [['xvalue' => 60], ['xvalue' => 5]], 'source' => $decreasing]))->toBe('alert');
 	});
 });
 
@@ -280,6 +303,33 @@ describe('topx_intropage_update', function (): void {
 		unset($GLOBALS['__test_intropage_params']);
 	});
 
+	it('marks only site-filtered renders transient so they do not overwrite the shared result', function (): void {
+		topx_intropage_update(['id' => 5, 'panel_id' => 'topx_fleet_summary'], 0);
+		topx_intropage_update(['id' => 5, 'panel_id' => 'topx_fleet_summary', 'vars' => ['site' => '-1']], 0);
+		topx_intropage_update(['id' => 5, 'panel_id' => 'topx_fleet_summary', 'vars' => ['site' => [4]]], 0);
+
+		expect($GLOBALS['__test_saved_panels'][0]['panel'])->not->toHaveKey('transient');
+		expect($GLOBALS['__test_saved_panels'][1]['panel'])->not->toHaveKey('transient');
+		expect($GLOBALS['__test_saved_panels'][2]['panel']['transient'])->toBeTrue();
+	});
+
+	it('lists every type in the shared panel regardless of the viewer preference', function (): void {
+		$_SESSION = ['sess_topx_overview_supported' => '1'];
+
+		$GLOBALS['__test_db_fetch_assoc_prepared'] = function ($sql, $p) {
+			return str_contains($sql, 'plugin_topx_source')
+				? [['dsname' => 'CPU', 'dsid' => '7', 'tplid' => '12', 'sorting' => 'desc', 'dscount' => '2', 'sup' => 'true']]
+				: [['dsname' => 'unsupported - Disk', 'dsid' => '9', 'dscount' => '1', 'sup' => 'false']];
+		};
+
+		topx_intropage_update(['id' => 8, 'panel_id' => 'topx_fleet_types'], 0);
+
+		expect($GLOBALS['__test_saved_panels'][0]['panel']['data'])->toContain('unsupported - Disk');
+
+		// The TopX Overview itself still honours the preference.
+		expect(topx_overview_card_body('types', []))->not->toContain('unsupported - Disk');
+	});
+
 	it('accepts the site selection as a comma list as well as an array', function (): void {
 		$GLOBALS['__test_db_fetch_assoc_prepared'] = function ($sql, $p) {
 			$GLOBALS['__test_intropage_params'][] = $p;
@@ -323,6 +373,9 @@ describe('topx_intropage_update', function (): void {
 
 		expect($saved['data'])->toContain('CPU0');
 		expect($saved['alarm'])->toBe('red');
+
+		// One ranking query serves both the table and the alarm.
+		expect($GLOBALS['__test_intropage_sql'])->toHaveCount(1);
 		expect($GLOBALS['__test_intropage_sql'][0])->toContain('data_source_stats_daily');
 		expect($GLOBALS['__test_intropage_sql'][0])->not->toContain('LIMIT');
 
