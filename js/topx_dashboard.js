@@ -383,6 +383,10 @@ function initTopxDashboard() {
 			if (supported) {
 				params.push('supported=' + (supported.checked ? '1' : '0'));
 			}
+			var site = $('#site.topxSiteFilter');
+			if (site.length) {
+				params.push('site=' + encodeURIComponent(topxSiteValue(site)));
+			}
 			var sep = c.reload.indexOf('?') === -1 ? '?' : '&';
 			loadPageNoHeader(c.reload + sep + params.join('&') + '&header=false');
 		};
@@ -396,7 +400,44 @@ function initTopxDashboard() {
 		if (supportedToggle) {
 			$(supportedToggle).off('change.topxdash').on('change.topxdash', filterReload);
 		}
+		topxSiteFilterInit(filterReload);
 	});
+}
+
+/** The Site filter selection as a comma list of site ids, or -1 (All Sites)
+ *  when nothing is selected. */
+function topxSiteValue(site) {
+	var values = $(site).val() || [];
+	return values.length ? values.join(',') : '-1';
+}
+
+/** Turn the Site filter into a jQuery multiselect when the widget is loaded,
+ *  else keep the native multiple select, and reload through the dashboard's
+ *  filter path once the selection actually changed. */
+function topxSiteFilterInit(reload) {
+	var site = $('#site.topxSiteFilter');
+	if (!site.length) {
+		return;
+	}
+	var initial = topxSiteValue(site);
+	var changed = function() {
+		if (topxSiteValue(site) !== initial) {
+			reload();
+		}
+	};
+	if ($.fn.multiselect) {
+		site.multiselect({
+			noneSelectedText: site.data('noneText'),
+			selectedText: site.data('selectedText'),
+			selectedList: 2,
+			header: true,
+			checkAllText: site.data('checkAllText'),
+			uncheckAllText: site.data('uncheckAllText'),
+			close: changed
+		});
+	} else {
+		site.off('change.topxdash').on('change.topxdash', changed);
+	}
 }
 
 /** Format a chart value for display with the browser locale's thousands

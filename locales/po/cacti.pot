@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-09 17:35-0500\n"
+"POT-Creation-Date: 2026-12-11 10:34-0500\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: Cacti Developers <developers@cacti.net>>\n"
 "Language-Team: Cacti Developers <developers@cacti.net>\n"
@@ -300,6 +300,30 @@ msgid "Unknown card."
 msgstr ""
 
 #: includes/dashboard.php
+msgid "Site"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "All Sites"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "# Selected"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Check All"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Uncheck All"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "No Site"
+msgstr ""
+
+#: includes/dashboard.php
 msgid "Rankings"
 msgstr ""
 
@@ -386,6 +410,43 @@ msgstr ""
 
 #: includes/dashboard.php
 msgid "What"
+msgstr ""
+
+#: includes/intropage.php
+msgid "Counts of TopX data source types and data sources."
+msgstr ""
+
+#: includes/intropage.php
+msgid "Supported versus unsupported TopX data source types."
+msgstr ""
+
+#: includes/intropage.php
+msgid "Devices grouped by their current uptime."
+msgstr ""
+
+#: includes/intropage.php
+msgid "Every TopX data source type with its data source count."
+msgstr ""
+
+#: includes/intropage.php
+#, php-format
+msgid "TopX rankings for %s."
+msgstr ""
+
+#: includes/intropage.php
+msgid "Please enable and configure DS Stats to use TopX."
+msgstr ""
+
+#: includes/intropage.php
+msgid "Unknown TopX panel."
+msgstr ""
+
+#: includes/intropage.php
+msgid "Open the TopX Overview"
+msgstr ""
+
+#: includes/intropage.php
+msgid "Too much data to show here."
 msgstr ""
 
 #: includes/sources.php

@@ -40,6 +40,84 @@ function plugin_topx_csp_nonce(): string {
 }
 
 /**
+ * Normalizes a Cacti Site selection into a sorted list of unique site ids.
+ * Accepts an array or a comma-separated string. An empty selection or one
+ * holding -1 means All Sites and returns an empty list; 0 means No Site and
+ * positive values are site ids. Pieces that are not whole numbers are dropped.
+ *
+ * @param mixed $value The raw selection (array, comma list, int or null).
+ *
+ * @return int[] The selected site ids (0 = No Site); empty for All Sites.
+ */
+function topx_site_normalize($value): array {
+	if (is_array($value)) {
+		$pieces = $value;
+	} elseif (is_int($value) || is_string($value)) {
+		$pieces = explode(',', (string) $value);
+	} else {
+		return [];
+	}
+
+	$sites = [];
+
+	foreach ($pieces as $piece) {
+		$piece = trim((string) $piece);
+
+		if (!preg_match('/^-?[0-9]+$/', $piece)) {
+			continue;
+		}
+
+		$site = (int) $piece;
+
+		if ($site < 0) {
+			return [];
+		}
+
+		$sites[$site] = $site;
+	}
+
+	sort($sites);
+
+	return array_values($sites);
+}
+
+/**
+ * Builds the SQL fragments that scope a data source query to a Cacti Site
+ * selection through the owning device. The join adds the data_local (dl) and
+ * host (h) rows for the given local_data_id column; the where fragment starts
+ * with ' AND '. No Site (0) matches devices whose site_id is 0 or points at a
+ * site that no longer exists. Every id is bound through the returned params.
+ *
+ * @param int[]  $sites The normalized site ids (empty for All Sites).
+ * @param string $ldid  The trusted local_data_id column to join on.
+ *
+ * @return array{join: string, where: string, params: array} Empty fragments
+ *               and params when every site is selected.
+ */
+function topx_site_filter_sql(array $sites, string $ldid): array {
+	if (!cacti_sizeof($sites)) {
+		return ['join' => '', 'where' => '', 'params' => []];
+	}
+
+	$ids     = array_values(array_filter($sites, static fn(int $site): bool => $site > 0));
+	$clauses = [];
+
+	if (cacti_sizeof($ids)) {
+		$clauses[] = 'h.site_id IN (' . implode(', ', array_fill(0, cacti_sizeof($ids), '?')) . ')';
+	}
+
+	if (in_array(0, $sites, true)) {
+		$clauses[] = 'NOT EXISTS (SELECT 1 FROM sites AS st WHERE st.id = h.site_id)';
+	}
+
+	return [
+		'join'   => " INNER JOIN data_local AS dl ON dl.id = $ldid INNER JOIN host AS h ON h.id = dl.host_id",
+		'where'  => ' AND (' . implode(' OR ', $clauses) . ')',
+		'params' => $ids,
+	];
+}
+
+/**
  * Returns the whitelisted dsstats rollup table name for a requested age
  * bucket. Because a table name can never be bound as a prepared-statement
  * parameter, this allowlist is the only sanctioned way to turn untrusted
@@ -306,27 +384,37 @@ function topx_build_ds_list(array $supported, array $unsupported): array {
 /**
  * Fetches the supported and unsupported data templates from Cacti and returns
  * the merged, keyed list used by the TopX filter. Thin database wrapper around
- * topx_build_ds_list(); contains no request-controlled SQL.
+ * topx_build_ds_list(); contains no request-controlled SQL. With a Site
+ * selection only the data sources of devices in those sites are counted, so
+ * templates without any such data source drop out of the list.
+ *
+ * @param int[] $sites The normalized site ids (empty for All Sites).
  *
  * @return array The merged data source list keyed by signed data template id.
  */
-function topx_get_ds_list(): array {
+function topx_get_ds_list(array $sites = []): array {
+	$site = topx_site_filter_sql($sites, 'dtd.local_data_id');
+
 	// Only count data source *instances* that actually exist on a device
 	// (local_data_id > 0); the data_template_data row with local_data_id = 0 is
 	// the template master itself, so a template that is defined but not used on
 	// any device is excluded rather than shown with a misleading count.
-	$supported = db_fetch_assoc("SELECT t3.dt_name AS dsname, t3.id AS dsid, t1.id AS tplid, t3.sorting AS sorting, COUNT(DISTINCT dtd.local_data_id) AS dscount, 'true' AS sup
+	$supported = db_fetch_assoc_prepared("SELECT t3.dt_name AS dsname, t3.id AS dsid, t1.id AS tplid, t3.sorting AS sorting, COUNT(DISTINCT dtd.local_data_id) AS dscount, 'true' AS sup
 		FROM data_template AS t1
 		INNER JOIN data_template_data AS dtd ON t1.id = dtd.data_template_id AND dtd.local_data_id > 0
-		INNER JOIN plugin_topx_source AS t3 ON t1.hash = t3.hash
+		INNER JOIN plugin_topx_source AS t3 ON t1.hash = t3.hash{$site['join']}
+		WHERE 1 = 1{$site['where']}
 		GROUP BY t3.id, t3.dt_name, t1.id, t3.sorting
-		ORDER BY dsname");
+		ORDER BY dsname",
+		$site['params']);
 
-	$unsupported = db_fetch_assoc("SELECT CONCAT('unsupported - ', t1.name) AS dsname, t1.id AS dsid, COUNT(DISTINCT dtd.local_data_id) AS dscount, 'false' AS sup
+	$unsupported = db_fetch_assoc_prepared("SELECT CONCAT('unsupported - ', t1.name) AS dsname, t1.id AS dsid, COUNT(DISTINCT dtd.local_data_id) AS dscount, 'false' AS sup
 		FROM data_template AS t1
-		INNER JOIN data_template_data AS dtd ON t1.id = dtd.data_template_id AND dtd.local_data_id > 0
+		INNER JOIN data_template_data AS dtd ON t1.id = dtd.data_template_id AND dtd.local_data_id > 0{$site['join']}
+		WHERE 1 = 1{$site['where']}
 		GROUP BY t1.id, t1.name
-		ORDER BY dsname");
+		ORDER BY dsname",
+		$site['params']);
 
 	return topx_build_ds_list($supported, $unsupported);
 }
@@ -360,16 +448,19 @@ function topx_average_rows(array $rows): float {
  * @param int    $id        The data template id to aggregate.
  * @param string $base_rrd  The rrd_name used in the correlated sub-select.
  * @param string $where_rrd The rrd_name the outer query filters on.
+ * @param int[]  $sites     The normalized site ids (empty for All Sites).
  *
  * @return float The averaged ratio across the matching data sources.
  */
-function topx_combined_sum_average(string $table, int $id, string $base_rrd, string $where_rrd): float {
+function topx_combined_sum_average(string $table, int $id, string $base_rrd, string $where_rrd, array $sites = []): float {
+	$site = topx_site_filter_sql($sites, 't1.local_data_id');
+
 	$rows = db_fetch_assoc_prepared("SELECT t1.local_data_id AS ldid,
 		average / (SELECT average FROM $table WHERE local_data_id = ldid AND rrd_name = ?) AS xvalue
 		FROM data_template_data AS t1
-		LEFT JOIN $table AS t2 ON t1.local_data_id = t2.local_data_id
-		WHERE t1.data_template_id = ? AND rrd_name = ?",
-		[$base_rrd, $id, $where_rrd]);
+		LEFT JOIN $table AS t2 ON t1.local_data_id = t2.local_data_id{$site['join']}
+		WHERE t1.data_template_id = ? AND rrd_name = ?{$site['where']}",
+		array_merge([$base_rrd, $id, $where_rrd], $site['params']));
 
 	return topx_average_rows($rows);
 }
@@ -383,16 +474,19 @@ function topx_combined_sum_average(string $table, int $id, string $base_rrd, str
  * @param int    $id      The data template id to aggregate.
  * @param string $field_a The first rrd_name (the outer WHERE filter).
  * @param string $field_b The second rrd_name (the correlated sub-select).
+ * @param int[]  $sites   The normalized site ids (empty for All Sites).
  *
  * @return float The mean of (A+B) across the matching data sources.
  */
-function topx_combined_sum_mean(string $table, int $id, string $field_a, string $field_b): float {
+function topx_combined_sum_mean(string $table, int $id, string $field_a, string $field_b, array $sites = []): float {
+	$site = topx_site_filter_sql($sites, 't1.local_data_id');
+
 	$rows = db_fetch_assoc_prepared("SELECT t2.local_data_id AS ldid,
 		(average + (SELECT average FROM $table WHERE local_data_id = t2.local_data_id AND rrd_name = ?)) AS xvalue
 		FROM data_template_data AS t1
-		LEFT JOIN $table AS t2 ON t1.local_data_id = t2.local_data_id
-		WHERE t1.data_template_id = ? AND rrd_name = ?",
-		[$field_b, $id, $field_a]);
+		LEFT JOIN $table AS t2 ON t1.local_data_id = t2.local_data_id{$site['join']}
+		WHERE t1.data_template_id = ? AND rrd_name = ?{$site['where']}",
+		array_merge([$field_b, $id, $field_a], $site['params']));
 
 	return topx_average_rows($rows);
 }
@@ -410,18 +504,21 @@ function topx_combined_sum_mean(string $table, int $id, string $field_a, string 
  * @param string $order_col    Whitelisted order column (xvalue or xpeak).
  * @param string $dir          Whitelisted sort direction (ASC or DESC).
  * @param string $limit_clause Pre-built, integer-only LIMIT clause (may be '').
+ * @param int[]  $sites        The normalized site ids (empty for All Sites).
  *
  * @return array The result rows (name, ldid, xvalue, xpeak).
  */
-function topx_combined_result(string $table, int $id, string $base_rrd, string $where_rrd, int $mult, string $order_col, string $dir, string $limit_clause): array {
+function topx_combined_result(string $table, int $id, string $base_rrd, string $where_rrd, int $mult, string $order_col, string $dir, string $limit_clause, array $sites = []): array {
+	$site = topx_site_filter_sql($sites, 't1.local_data_id');
+
 	return db_fetch_assoc_prepared("SELECT name_cache AS name, t2.local_data_id AS ldid,
 		$mult * average + $mult * (SELECT average FROM $table WHERE local_data_id = ldid AND rrd_name = ?) AS xvalue,
 		$mult * peak + $mult * (SELECT peak FROM $table WHERE local_data_id = ldid AND rrd_name = ?) AS xpeak
 		FROM data_template_data AS t1
-		LEFT JOIN $table AS t2 ON t1.local_data_id = t2.local_data_id
-		WHERE t1.data_template_id = ? AND rrd_name = ?
+		LEFT JOIN $table AS t2 ON t1.local_data_id = t2.local_data_id{$site['join']}
+		WHERE t1.data_template_id = ? AND rrd_name = ?{$site['where']}
 		ORDER BY $order_col $dir$limit_clause",
-		[$base_rrd, $base_rrd, $id, $where_rrd]);
+		array_merge([$base_rrd, $base_rrd, $id, $where_rrd], $site['params']));
 }
 
 /**
@@ -492,15 +589,22 @@ function topx_uptime_bucket_days(array $days_list): array {
  * in hundredths of a second (timeticks), so the raw value is divided by 100 and
  * then by 86400. Thin database wrapper around topx_uptime_bucket_days().
  *
+ * @param int[] $sites The normalized site ids (empty for All Sites).
+ *
  * @return array A list of per-host uptime values in days.
  */
-function topx_uptime_host_days(): array {
-	$rows = db_fetch_assoc("SELECT MAX(s.average) AS val
+function topx_uptime_host_days(array $sites = []): array {
+	$site = topx_site_filter_sql($sites, 's.local_data_id');
+
+	// The host join is already part of this query, so only the site predicate
+	// is applied.
+	$rows = db_fetch_assoc_prepared("SELECT MAX(s.average) AS val
 		FROM data_source_stats_hourly AS s
 		INNER JOIN data_local AS dl ON s.local_data_id = dl.id
 		INNER JOIN host AS h ON dl.host_id = h.id
-		WHERE s.rrd_name LIKE '%uptime%' AND s.average > 0
-		GROUP BY h.id");
+		WHERE s.rrd_name LIKE '%uptime%' AND s.average > 0{$site['where']}
+		GROUP BY h.id",
+		$site['params']);
 
 	$days = [];
 
@@ -515,11 +619,13 @@ function topx_uptime_host_days(): array {
  * Computes high-level counts across the TopX data source catalogue for the
  * overview dashboard tiles and distribution card.
  *
+ * @param int[] $sites The normalized site ids (empty for All Sites).
+ *
  * @return array Counts keyed by supported_types, unsupported_types,
  *               total_types and total_sources.
  */
-function topx_overview_stats(): array {
-	$list = topx_get_ds_list();
+function topx_overview_stats(array $sites = []): array {
+	$list = topx_get_ds_list($sites);
 
 	$supported   = 0;
 	$unsupported = 0;
@@ -594,13 +700,16 @@ function topx_operation_divisor(string $operation): float {
  * @param int    $limit          Record limit (0 for unlimited).
  * @param string $computed_order Whitelisted order column (xvalue or xpeak) for
  *                              the computed branches.
+ * @param int[]  $sites          The normalized site ids (empty for All Sites)
+ *                              limiting the ranking to devices in those sites.
  *
  * @return array{source: array, rows: array, avg: float} The source definition
  *               (empty for unsupported sources), the ranked rows and the overall
  *               average.
  */
-function topx_compute_ranking(int $ds_key, bool $supported, string $table, string $order, string $dir, int $limit, string $computed_order): array {
+function topx_compute_ranking(int $ds_key, bool $supported, string $table, string $order, string $dir, int $limit, string $computed_order, array $sites = []): array {
 	$limit_clause = $limit > 0 ? " LIMIT $limit" : '';
+	$site         = topx_site_filter_sql($sites, 't1.local_data_id');
 	$source       = [];
 	$result       = [];
 	$avg          = 0;
@@ -609,13 +718,13 @@ function topx_compute_ranking(int $ds_key, bool $supported, string $table, strin
 		$id = $ds_key;
 
 		$from = " FROM data_template_data AS t1
-			LEFT JOIN $table AS t2 ON t1.local_data_id = t2.local_data_id
-			WHERE t1.data_template_id = ?";
+			LEFT JOIN $table AS t2 ON t1.local_data_id = t2.local_data_id{$site['join']}
+			WHERE t1.data_template_id = ?{$site['where']}";
 
-		$avg = db_fetch_cell_prepared("SELECT AVG(average)$from", [$id]);
+		$avg = db_fetch_cell_prepared("SELECT AVG(average)$from", array_merge([$id], $site['params']));
 
 		$result = db_fetch_assoc_prepared("SELECT t1.local_data_id AS ldid, CONCAT(t1.name_cache, ' - ', t2.rrd_name) AS name, t2.average AS xvalue, t2.peak AS xpeak
-			$from ORDER BY $computed_order $dir$limit_clause", [$id]);
+			$from ORDER BY $computed_order $dir$limit_clause", array_merge([$id], $site['params']));
 
 		return ['source' => $source, 'rows' => $result, 'avg' => (float) $avg];
 	}
@@ -644,12 +753,12 @@ function topx_compute_ranking(int $ds_key, bool $supported, string $table, strin
 
 	if ($single) {
 		$from = " FROM data_template_data AS t1
-			LEFT JOIN $table AS t2 ON t1.local_data_id = t2.local_data_id
-			WHERE t1.data_template_id = ?";
+			LEFT JOIN $table AS t2 ON t1.local_data_id = t2.local_data_id{$site['join']}
+			WHERE t1.data_template_id = ?{$site['where']}";
 
-		$avg    = db_fetch_cell_prepared("SELECT AVG(average) / ?$from", [$divisor, $id]);
+		$avg    = db_fetch_cell_prepared("SELECT AVG(average) / ?$from", array_merge([$divisor, $id], $site['params']));
 		$result = db_fetch_assoc_prepared("SELECT t1.local_data_id AS ldid, CONCAT(t1.name_cache, ' - ', t2.rrd_name) AS name, t2.average / ? AS xvalue, t2.peak / ? AS xpeak
-			$from ORDER BY t2.$order $dir$limit_clause", [$divisor, $divisor, $id]);
+			$from ORDER BY t2.$order $dir$limit_clause", array_merge([$divisor, $divisor, $id], $site['params']));
 	} elseif (str_contains($operation, '%')) {
 		// Percentage "A%B": rank each instance by 100 * B / A. The field names
 		// come from the saved expression, so they are bound, never concatenated.
@@ -660,33 +769,33 @@ function topx_compute_ranking(int $ds_key, bool $supported, string $table, strin
 			100 * peak / (SELECT peak FROM $table WHERE local_data_id = ldid AND rrd_name = ?) AS xpeak";
 
 		$from = " FROM data_template_data AS t1
-			LEFT JOIN $table AS t2 ON t1.local_data_id = t2.local_data_id
-			WHERE t1.data_template_id = ? AND rrd_name = ?";
+			LEFT JOIN $table AS t2 ON t1.local_data_id = t2.local_data_id{$site['join']}
+			WHERE t1.data_template_id = ? AND rrd_name = ?{$site['where']}";
 
-		$result = db_fetch_assoc_prepared("SELECT $columns $from ORDER BY $computed_order $dir$limit_clause", [$denom_rrd, $denom_rrd, $id, $numer_rrd]);
+		$result = db_fetch_assoc_prepared("SELECT $columns $from ORDER BY $computed_order $dir$limit_clause", array_merge([$denom_rrd, $denom_rrd, $id, $numer_rrd], $site['params']));
 
 		$xavg = db_fetch_assoc_prepared("SELECT t1.local_data_id AS ldid,
 			100 * average / (SELECT average FROM $table WHERE local_data_id = ldid AND rrd_name = ?) AS xvalue
-			$from", [$denom_rrd, $id, $numer_rrd]);
+			$from", array_merge([$denom_rrd, $id, $numer_rrd], $site['params']));
 
 		$avg = topx_average_rows($xavg);
 	} elseif ($operation === 'discards_in+errors_in') {
-		$avg    = topx_combined_sum_average($table, $id, 'discards_in', 'errors_in');
-		$result = topx_combined_result($table, $id, 'discards_in', 'errors_in', 1, $computed_order, $dir, $limit_clause);
+		$avg    = topx_combined_sum_average($table, $id, 'discards_in', 'errors_in', $sites);
+		$result = topx_combined_result($table, $id, 'discards_in', 'errors_in', 1, $computed_order, $dir, $limit_clause, $sites);
 	} elseif ($operation === 'discards_out+errors_out') {
-		$avg    = topx_combined_sum_average($table, $id, 'discards_out', 'errors_out');
-		$result = topx_combined_result($table, $id, 'discards_out', 'errors_out', 1, $computed_order, $dir, $limit_clause);
+		$avg    = topx_combined_sum_average($table, $id, 'discards_out', 'errors_out', $sites);
+		$result = topx_combined_result($table, $id, 'discards_out', 'errors_out', 1, $computed_order, $dir, $limit_clause, $sites);
 	} elseif ($operation === 'traffic_in+traffic_out') {
-		$avg    = 8 * topx_combined_sum_average($table, $id, 'traffic_in', 'traffic_out');
-		$result = topx_combined_result($table, $id, 'traffic_in', 'traffic_out', 8, $computed_order, $dir, $limit_clause);
+		$avg    = 8 * topx_combined_sum_average($table, $id, 'traffic_in', 'traffic_out', $sites);
+		$result = topx_combined_result($table, $id, 'traffic_in', 'traffic_out', 8, $computed_order, $dir, $limit_clause, $sites);
 	} elseif (str_contains($operation, '+')) {
 		// Generic two-field sum "A+B": rank by A+B and average the sums across
 		// the instances. Field names come from the saved expression and are
 		// bound inside the helpers, never concatenated.
 		[$field_a, $field_b] = array_pad(explode('+', $operation, 2), 2, '');
 
-		$avg    = topx_combined_sum_mean($table, $id, $field_a, $field_b);
-		$result = topx_combined_result($table, $id, $field_a, $field_b, 1, $computed_order, $dir, $limit_clause);
+		$avg    = topx_combined_sum_mean($table, $id, $field_a, $field_b, $sites);
+		$result = topx_combined_result($table, $id, $field_a, $field_b, 1, $computed_order, $dir, $limit_clause, $sites);
 	}
 
 	return ['source' => $source, 'rows' => $result, 'avg' => (float) $avg];

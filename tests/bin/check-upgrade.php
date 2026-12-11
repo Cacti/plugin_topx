@@ -94,7 +94,7 @@ topx_check(topx_has_grant(1, $mgmt), 'the administrator is granted the managemen
 topx_check(!topx_has_grant(3, $mgmt), 'a plain viewer is not granted the management realm');
 topx_check(topx_has_grant(3, $legacy_realm), 'the viewer keeps the view realm');
 
-foreach (['config_arrays', 'draw_navigation_text'] as $hook) {
+foreach (['config_arrays', 'draw_navigation_text', 'poller_bottom'] as $hook) {
 	topx_check((int) db_fetch_cell_prepared("SELECT status FROM plugin_hooks WHERE name = 'topx' AND hook = ?", [$hook]) === 1,
 		"hook $hook is registered and enabled");
 }

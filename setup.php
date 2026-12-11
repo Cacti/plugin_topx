@@ -38,11 +38,16 @@ function plugin_topx_install(): void {
 	api_plugin_register_hook('topx', 'top_header_tabs',        'topx_show_tab',                'setup.php');
 	api_plugin_register_hook('topx', 'top_graph_header_tabs',  'topx_show_tab',                'setup.php');
 	api_plugin_register_hook('topx', 'draw_navigation_text',   'topx_draw_navigation_text',    'setup.php');
+	api_plugin_register_hook('topx', 'poller_bottom',          'topx_poller_bottom',           'setup.php');
 
 	api_plugin_register_realm('topx', 'topx.php', 'View TopX Charts', 1);
 	api_plugin_register_realm('topx', 'topx_sources.php', 'Manage TopX Data Sources', 1);
 
 	topx_setup_database();
+
+	include_once(__DIR__ . '/includes/intropage.php');
+
+	topx_intropage_sync(true);
 }
 
 /**
@@ -185,12 +190,17 @@ function topx_seed_sources(): void {
 }
 
 /**
- * Plugin uninstall hook. Clears the recorded version and drops the plugin's
- * tables. Called by Cacti's plugin architecture when the plugin is removed.
+ * Plugin uninstall hook. Removes the plugin's Intropage panels, clears the
+ * recorded version and drops the plugin's tables. Called by Cacti's plugin
+ * architecture when the plugin is removed.
  *
  * @return void
  */
 function plugin_topx_uninstall(): void {
+	include_once(__DIR__ . '/includes/intropage.php');
+
+	topx_intropage_unregister();
+
 	set_config_option('topx_version', '');
 
 	db_execute('DROP TABLE IF EXISTS plugin_topx_source');
@@ -297,9 +307,10 @@ function plugin_topx_upgrade() {
 /**
  * Registers, enabled, any hook that older versions did not register: 0.7 only
  * registered the two tab hooks, so without config_arrays the Console menu entry
- * never appears and later version bumps never reach plugin_topx_upgrade(). A
- * single lookup keeps this cheap enough for every relevant page load. Called
- * from plugin_topx_upgrade().
+ * never appears and later version bumps never reach plugin_topx_upgrade(), and
+ * releases before the Intropage panels had no poller_bottom hook to keep them
+ * registered. A single lookup keeps this cheap enough for every relevant page
+ * load. Called from plugin_topx_upgrade().
  *
  * The 'upgrade' in the name is required: Cacti's api_plugin_valid_entrypoint()
  * only permits api_plugin_register_hook() when the directly-calling function's
@@ -311,6 +322,7 @@ function topx_upgrade_hooks(): void {
 	$required = [
 		'config_arrays'        => 'topx_config_arrays',
 		'draw_navigation_text' => 'topx_draw_navigation_text',
+		'poller_bottom'        => 'topx_poller_bottom',
 	];
 
 	$registered = array_column(db_fetch_assoc("SELECT hook FROM plugin_hooks WHERE name = 'topx'") ?: [], 'hook');
@@ -367,6 +379,19 @@ function topx_upgrade_management_realm(): void {
 	db_execute_prepared('INSERT IGNORE INTO user_auth_group_realm (group_id, realm_id)
 		SELECT group_id, ? FROM user_auth_group_realm WHERE realm_id = 1',
 		[$realm_id]);
+}
+
+/**
+ * Poller bottom hook: keeps the TopX Intropage panels registered. Cheap when
+ * nothing changed (hash-checked) and a no-op without Intropage. Called by Cacti
+ * via the 'poller_bottom' hook.
+ *
+ * @return void
+ */
+function topx_poller_bottom(): void {
+	include_once(__DIR__ . '/includes/intropage.php');
+
+	topx_intropage_sync();
 }
 
 /**

@@ -73,6 +73,42 @@ Do not disable and uninstall the plugin as part of an upgrade: the uninstall
 hook drops `plugin_topx_source` and `plugin_topx_average`, including customized
 source definitions and stored averages.
 
+## Site filter
+
+The **Overview** toolbar has a multi-select **Site** filter. Leave it empty for
+All Sites, or pick **No Site** (devices without a site, or whose site no longer
+exists) and any Cacti sites. It scopes the device-based figures: data source
+counts, Uptime by Host and the per-data-source cards. The choice is remembered
+for the session.
+
+## Intropage integration
+
+When the Intropage plugin is installed, TopX registers its Overview cards as
+Intropage panels (class `topx`, `PANEL_SYSTEM`, refreshed every 5 minutes):
+
+| Panel id | Title | Width |
+| --- | --- | --- |
+| `topx_fleet_summary` | Catalogue Summary | half |
+| `topx_fleet_distribution` | Source Distribution | half |
+| `topx_fleet_uptime` | Uptime by Host | half |
+| `topx_fleet_types` | Data Sources | half, double height |
+| `topx_fleet_src_<id>` | the data source name | full, double height |
+
+There is one `topx_fleet_src_<id>` Rankings panel (top 10 over the last day) per
+configured TopX data source. Its alarm reflects the worst Normal/Warning/Alert
+band among the ranked rows; the other panels stay grey.
+
+Panels register on install, re-sync on every poller run through the
+`poller_bottom` hook (skipped while nothing changed, so adding or removing a data
+source adds or removes its panel), and unregister on uninstall. Intropage's
+panel grants control who sees them.
+
+Every panel declares a `site` request variable (type `string`, default `-1`):
+`-1` or empty is All Sites, `0` is No Site, a positive value is a site id, and
+values may be combined as a comma list or an array of ints (e.g. `3,7,0`). When
+Intropage passes it as `$panel['vars']['site']`, the panel is scoped like the
+Overview's Site filter; poller runs render all sites.
+
 ## Adding your own data sources
 
 Use **Console → Management → TopX Data Sources**. From there you can see every

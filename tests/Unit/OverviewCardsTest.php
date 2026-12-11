@@ -266,6 +266,11 @@ describe('topx_overview_datasource_card_body', function (): void {
 
 		$GLOBALS['__test_db_fetch_cell_prepared']  = function ($sql, $p) { return 20; };
 		$GLOBALS['__test_db_fetch_assoc_prepared'] = function ($sql, $p) {
+			// The data source list is answered by the plain lookup stub above.
+			if (strpos($sql, 'dscount') !== false) {
+				return ($GLOBALS['__test_db_fetch_assoc'])($sql);
+			}
+
 			return [['ldid' => 1, 'name' => 'CPU0', 'xvalue' => 30, 'xpeak' => 40]];
 		};
 
@@ -340,6 +345,11 @@ describe('topx_overview_render_card', function (): void {
 
 		$GLOBALS['__test_db_fetch_cell_prepared']  = function ($sql, $p) { return 20; };
 		$GLOBALS['__test_db_fetch_assoc_prepared'] = function ($sql, $p) {
+			// The data source list is answered by the plain lookup stub above.
+			if (strpos($sql, 'dscount') !== false) {
+				return ($GLOBALS['__test_db_fetch_assoc'])($sql);
+			}
+
 			return [['ldid' => 1, 'name' => 'CPU0', 'xvalue' => 30, 'xpeak' => 40]];
 		};
 
