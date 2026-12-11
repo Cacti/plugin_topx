@@ -168,6 +168,42 @@ function topx_dashboard_tile(string $value, string $label, string $modifier = ''
 }
 
 /**
+ * How many of a card's data rows to render within a row budget. Without a
+ * budget (the TopX dashboards) every row is shown. Otherwise, when the rows and
+ * the card's fixed rows (e.g. a table header) exceed the budget, one row is
+ * kept free for the "+N more" line and at least one data row is shown.
+ *
+ * @param int      $total The number of data rows.
+ * @param int|null $lines The row budget; null for no limit.
+ * @param int      $fixed The card's rows that are always shown.
+ *
+ * @return int The number of data rows to render.
+ */
+function topx_dashboard_rows_shown(int $total, ?int $lines, int $fixed): int {
+	if ($lines === null || $total + $fixed <= $lines) {
+		return $total;
+	}
+
+	return max(1, $lines - $fixed - 1);
+}
+
+/**
+ * The muted "+N more" line closing a card cut to a row budget, linking to the
+ * TopX Overview.
+ *
+ * @param int $more The number of rows that were cut.
+ *
+ * @return string The line HTML.
+ *
+ * @global array $config Cacti global configuration array.
+ */
+function topx_dashboard_more(int $more): string {
+	global $config;
+
+	return '<div class="topxDashMore"><a class="pic" href="' . html_escape($config['url_path'] . 'plugins/topx/topx.php?action=dashboard') . '">' . __esc('+%s more', number_format_i18n($more, 0), 'topx') . '</a></div>';
+}
+
+/**
  * Render a 180-degree SVG gauge showing a value against a scale.
  *
  * @param float|null $current      The value the arc fills to.
@@ -715,10 +751,12 @@ function topx_overview_card_catalog(): array {
  * @param bool       $embed Whether the body is embedded outside the TopX page
  *                          (e.g. an Intropage panel), where the TopX chart
  *                          script is not loaded, so charts render as tables.
+ * @param int|null   $lines A row budget the whole body must fit (e.g. an
+ *                          Intropage panel's lines); null for no limit.
  *
  * @return string The card body HTML.
  */
-function topx_overview_card_body(string $key, ?array $sites = null, bool $embed = false): string {
+function topx_overview_card_body(string $key, ?array $sites = null, bool $embed = false, ?int $lines = null): string {
 	global $config;
 
 	$sites ??= topx_overview_sites();
@@ -728,7 +766,7 @@ function topx_overview_card_body(string $key, ?array $sites = null, bool $embed 
 	$composite = topx_overview_parse_composite_key($key);
 
 	if ($composite !== null) {
-		return topx_overview_datasource_card_body($composite['ds_key'], $composite['card'], $sites);
+		return topx_overview_datasource_card_body($composite['ds_key'], $composite['card'], $sites, [], $lines);
 	}
 
 	ob_start();
@@ -808,13 +846,19 @@ function topx_overview_card_body(string $key, ?array $sites = null, bool $embed 
 			}
 
 			if ($embed) {
+				$shown = topx_dashboard_rows_shown(cacti_sizeof($labels), $lines, 0);
+
 				print '<table class="cactiTable">';
 
-				foreach ($labels as $index => $label) {
+				foreach (array_slice($labels, 0, $shown) as $index => $label) {
 					print '<tr><td>' . html_escape($label) . '</td><td class="right">' . number_format_i18n($values[$index], 0) . '</td></tr>';
 				}
 
 				print '</table>';
+
+				if ($shown < cacti_sizeof($labels)) {
+					print topx_dashboard_more(cacti_sizeof($labels) - $shown);
+				}
 
 				break;
 			}
@@ -847,7 +891,9 @@ function topx_overview_card_body(string $key, ?array $sites = null, bool $embed 
 				. '<th class="topxDashCenter">' . __esc('Drilldown', 'topx') . '</th>'
 				. '</tr></thead><tbody>';
 
-			foreach ($list as $entry) {
+			$shown = topx_dashboard_rows_shown(cacti_sizeof($list), $lines, 1);
+
+			foreach (array_slice($list, 0, $shown) as $entry) {
 				$supported = ($entry['supported'] === 'true');
 				$url       = html_escape($config['url_path']) . 'plugins/topx/topx.php?action=view&ds=' . html_escape($entry['key']);
 
@@ -860,6 +906,10 @@ function topx_overview_card_body(string $key, ?array $sites = null, bool $embed 
 			}
 
 			print '</tbody></table>';
+
+			if ($shown < cacti_sizeof($list)) {
+				print topx_dashboard_more(cacti_sizeof($list) - $shown);
+			}
 
 			break;
 	}
@@ -879,10 +929,11 @@ function topx_overview_card_body(string $key, ?array $sites = null, bool $embed 
  * @param int[]  $sites    The normalized site ids (empty for All Sites).
  * @param array  $override Filter entries (records, span) replacing the
  *                         Overview's own, e.g. for an Intropage panel.
+ * @param int|null $lines  A row budget the body must fit; null for no limit.
  *
  * @return string The rendered card body, or an empty-state message.
  */
-function topx_overview_datasource_card_body(int $ds_key, string $card, array $sites = [], array $override = []): string {
+function topx_overview_datasource_card_body(int $ds_key, string $card, array $sites = [], array $override = [], ?int $lines = null): string {
 	$list = topx_get_ds_list();
 
 	if (!array_key_exists($ds_key, $list) || ($list[$ds_key]['supported'] ?? 'false') !== 'true') {
@@ -899,7 +950,7 @@ function topx_overview_datasource_card_body(int $ds_key, string $card, array $si
 		'entry'     => $list[$ds_key],
 	];
 
-	return topx_drilldown_card_body($card, $ds, array_merge(topx_overview_card_filter($list[$ds_key]), $override), $sites);
+	return topx_drilldown_card_body($card, $ds, array_merge(topx_overview_card_filter($list[$ds_key]), $override), $sites, $lines);
 }
 
 /**
@@ -1285,10 +1336,11 @@ function topx_drilldown_format(float $value, array $source, bool $supported): st
  *                           passes its own filter so its composite cards honour
  *                           the Overview TopX selector instead of the drilldown's.
  * @param int[]      $sites  The normalized site ids (empty for All Sites).
+ * @param int|null   $lines  A row budget the body must fit; null for no limit.
  *
  * @return string The card body HTML.
  */
-function topx_drilldown_card_body(string $key, array $ds, ?array $filter = null, array $sites = []): string {
+function topx_drilldown_card_body(string $key, array $ds, ?array $filter = null, array $sites = [], ?int $lines = null): string {
 	global $config;
 
 	$filter ??= topx_dashboard_drill_filter((string) ($ds['entry']['sorting'] ?? 'desc'));
@@ -1314,7 +1366,9 @@ function topx_drilldown_card_body(string $key, array $ds, ?array $filter = null,
 				. '<th class="topxDashSortable topxDashNum" data-sort="num">' . __esc('Peak', 'topx') . '</th>'
 				. '</tr></thead><tbody>';
 
-			foreach ($rows as $row) {
+			$shown = topx_dashboard_rows_shown(cacti_sizeof($rows), $lines, 1);
+
+			foreach (array_slice($rows, 0, $shown) as $row) {
 				$xvalue = is_null($row['xvalue']) ? 0 : (float) $row['xvalue'];
 				$xpeak  = is_null($row['xpeak']) ? 0 : (float) $row['xpeak'];
 
@@ -1334,6 +1388,10 @@ function topx_drilldown_card_body(string $key, array $ds, ?array $filter = null,
 			}
 
 			print '</tbody></table>';
+
+			if ($shown < cacti_sizeof($rows)) {
+				print topx_dashboard_more(cacti_sizeof($rows) - $shown);
+			}
 
 			break;
 		case 'chart':

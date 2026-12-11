@@ -474,6 +474,12 @@ if (!function_exists('topx_test_load_intropage_stubs')) {
 			return $types;
 		}
 
+		function get_panel_lines_count(string $height, int $user_id): int {
+			$lines = $GLOBALS['__test_intropage_lines'] ?? 5;
+
+			return $lines * (['double' => 2, 'triple' => 3][$height] ?? 1);
+		}
+
 		function save_panel_result(array $panel, int $user_id = 0): void {
 			$GLOBALS['__test_saved_panels'][] = ['panel' => $panel, 'user_id' => $user_id];
 		}

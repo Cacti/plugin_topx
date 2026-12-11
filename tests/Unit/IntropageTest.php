@@ -41,6 +41,7 @@ describe('TopX Intropage panels without Intropage', function (): void {
 		}
 
 		expect(topx_intropage_site_var_type())->toBe('string');
+		expect(topx_intropage_lines(['height' => 'double'], 3))->toBe(5);
 
 		topx_intropage_sync(true);
 		topx_intropage_unregister();
@@ -81,7 +82,7 @@ describe('topx_intropage_panels', function (): void {
 		}
 
 		expect(array_column(array_slice($panels, 0, 4), 'width'))->toBe(array_fill(0, 4, 'quarter-panel'));
-		expect($panels[3]['height'])->toBe('double');
+		expect(array_unique(array_column($panels, 'height')))->toBe(['normal']);
 		expect($panels[4]['name'])->toBe('Interface - Errors_in + Dis...');
 		expect($panels[4]['width'])->toBe('half-panel');
 		expect($panels[5]['width'])->toBe('half-panel');
@@ -323,9 +324,45 @@ describe('topx_intropage_update', function (): void {
 		expect($saved['data'])->toContain('CPU0');
 		expect($saved['alarm'])->toBe('red');
 		expect($GLOBALS['__test_intropage_sql'][0])->toContain('data_source_stats_daily');
-		expect($GLOBALS['__test_intropage_sql'][0])->toContain('LIMIT 10');
+		expect($GLOBALS['__test_intropage_sql'][0])->not->toContain('LIMIT');
 
 		unset($GLOBALS['__test_intropage_sql']);
+	});
+
+	it('shows as many top rankings as fit with a +N more line', function (): void {
+		$GLOBALS['__test_db_fetch_assoc_prepared'] = function ($sql, $p) {
+			if (str_contains($sql, 'dscount')) {
+				return str_contains($sql, 'plugin_topx_source') ? [['dsname' => 'CPU', 'dsid' => '7', 'tplid' => '12', 'sorting' => 'desc', 'dscount' => '10', 'sup' => 'true']] : [];
+			}
+
+			$rows = [];
+
+			for ($i = 1; $i <= 10; $i++) {
+				$rows[] = ['ldid' => $i, 'name' => 'CPU' . $i, 'xvalue' => 10, 'xpeak' => 20];
+			}
+
+			return $rows;
+		};
+
+		$GLOBALS['__test_db_fetch_row_prepared'] = function ($sql, $p) {
+			return ['hash' => 'abc', 'operation' => 'cpu=cpu', 'final_operation' => 'strip', 'final_unit' => '%', 'final_number' => '', 'final_decimals' => '0'];
+		};
+
+		topx_intropage_update(['id' => 6, 'panel_id' => 'topx_fleet_src_7', 'height' => 'normal'], 0);
+
+		$data = $GLOBALS['__test_saved_panels'][0]['panel']['data'];
+
+		expect(substr_count($data, '<tr>'))->toBe(4);
+		expect($data)->toContain('CPU3');
+		expect($data)->not->toContain('CPU4<');
+		expect($data)->toContain('+7 more');
+
+		// The TopX dashboard itself renders every row and no "+N more" line.
+		$list = topx_get_ds_list();
+		$body = topx_drilldown_card_body('rankings', ['key' => -7, 'supported' => true, 'entry' => $list[-7]], ['records' => 0, 'sort' => 'desc', 'what' => 'average', 'span' => 86400]);
+
+		expect(substr_count($body, '<tr>'))->toBe(11);
+		expect($body)->not->toContain('topxDashMore');
 	});
 
 	it('shows a grey notice for a removed data source', function (): void {
@@ -343,8 +380,65 @@ describe('topx_intropage_update', function (): void {
 		expect($GLOBALS['__test_saved_panels'][1]['panel']['data'])->toContain('Unknown TopX panel.');
 	});
 
+	it('sizes the row budget like the core panels', function (): void {
+		expect(topx_intropage_lines(['height' => 'normal'], 0))->toBe(5);
+		expect(topx_intropage_lines([], 0))->toBe(5);
+		expect(topx_intropage_lines(['height' => 'double'], 0))->toBe(10);
+		expect(topx_intropage_lines(['height' => 'triple'], 0))->toBe(15);
+
+		$GLOBALS['__test_intropage_lines'] = 8;
+
+		expect(topx_intropage_lines(['height' => 'double'], 0))->toBe(16);
+
+		unset($GLOBALS['__test_intropage_lines']);
+	});
+
+	it('cuts a table panel to its normal height with a +N more line', function (): void {
+		$_SESSION = ['sess_topx_overview_supported' => '0'];
+
+		$GLOBALS['__test_db_fetch_assoc_prepared'] = function ($sql, $p) {
+			if (!str_contains($sql, 'plugin_topx_source')) {
+				return [];
+			}
+
+			$rows = [];
+
+			for ($i = 1; $i <= 8; $i++) {
+				$rows[] = ['dsname' => 'Source ' . $i, 'dsid' => (string) $i, 'tplid' => (string) $i, 'sorting' => 'desc', 'dscount' => '1', 'sup' => 'true'];
+			}
+
+			return $rows;
+		};
+
+		topx_intropage_update(['id' => 8, 'panel_id' => 'topx_fleet_types', 'height' => 'normal'], 0);
+
+		$data = $GLOBALS['__test_saved_panels'][0]['panel']['data'];
+
+		// Header + 3 rows + the "+N more" line fill the 5-line budget.
+		expect(substr_count($data, '<tr>'))->toBe(4);
+		expect($data)->toContain('+5 more');
+		expect(substr_count($data, 'topxDashMore'))->toBe(1);
+
+		topx_intropage_update(['id' => 8, 'panel_id' => 'topx_fleet_types', 'height' => 'triple'], 0);
+
+		expect(substr_count($GLOBALS['__test_saved_panels'][1]['panel']['data'], '<tr>'))->toBe(9);
+		expect($GLOBALS['__test_saved_panels'][1]['panel']['data'])->not->toContain('topxDashMore');
+	});
+
+	it('cuts the embedded uptime table to the budget', function (): void {
+		$GLOBALS['__test_db_fetch_assoc_prepared'] = function ($sql, $p) {
+			return [['val' => 100 * 86400 * 3]];
+		};
+
+		$html = topx_overview_card_body('uptime', [], true, 3);
+
+		expect(substr_count($html, '<tr>'))->toBe(2);
+		expect($html)->toContain('+3 more');
+	});
+
 	it('replaces an oversized body with a link to the Overview', function (): void {
 		$_SESSION = ['sess_topx_overview_supported' => '0'];
+		$GLOBALS['__test_intropage_lines'] = 1000;
 
 		$GLOBALS['__test_db_fetch_assoc_prepared'] = function ($sql, $p) {
 			if (!str_contains($sql, 'plugin_topx_source')) {
@@ -368,5 +462,7 @@ describe('topx_intropage_update', function (): void {
 		expect(substr_count($data, '<link'))->toBeLessThanOrEqual(1);
 		expect($data)->toContain('Too much data to show here.');
 		expect($data)->toContain('plugins/topx/topx.php?action=dashboard');
+
+		unset($GLOBALS['__test_intropage_lines']);
 	});
 });

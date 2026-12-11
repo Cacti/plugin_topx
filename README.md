@@ -91,12 +91,17 @@ Intropage panels (class `topx`, `PANEL_SYSTEM`, refreshed every 5 minutes):
 | `topx_fleet_summary` | Catalogue Summary | 1 column |
 | `topx_fleet_distribution` | Source Distribution | 1 column |
 | `topx_fleet_uptime` | Uptime by Host | 1 column |
-| `topx_fleet_types` | Data Sources | 1 column, double height |
-| `topx_fleet_src_<id>` | the data source name | 2 columns, double height |
+| `topx_fleet_types` | Data Sources | 1 column |
+| `topx_fleet_src_<id>` | the data source name | 2 columns |
 
-There is one `topx_fleet_src_<id>` Rankings panel (top 10 over the last day) per
-configured TopX data source. Its alarm reflects the worst Normal/Warning/Alert
-band among the ranked rows; the other panels stay grey.
+Every panel starts at Intropage's normal height and sizes its content the way
+the core panels do: the user's "Number of lines" setting, doubled or tripled
+when the panel is grown. Tables that do not fit end with a "+N more" line
+linking to the TopX Overview.
+
+There is one `topx_fleet_src_<id>` Rankings panel (top rows over the last day)
+per configured TopX data source. Its alarm reflects the worst
+Normal/Warning/Alert band among the ranked rows; the other panels stay grey.
 Each panel links `css/intropage.css`, whose rules are all scoped to the panel's
 `.topxIntropage` wrapper, because Intropage loads only the Card API stylesheet.
 

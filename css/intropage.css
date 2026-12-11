@@ -69,3 +69,14 @@
 .topxIntropage .ccStackSeg--dis {
 	background: color-mix(in srgb, currentColor 35%, transparent);
 }
+
+/* The line closing a panel cut to its row budget. */
+.topxIntropage .topxDashMore {
+	margin-top: 4px;
+	font-size: 11px;
+	color: color-mix(in srgb, currentColor 65%, transparent);
+}
+
+.topxIntropage .topxDashMore a {
+	color: inherit;
+}

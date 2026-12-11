@@ -72,11 +72,10 @@ function topx_intropage_panels(): array {
 	$panels = [];
 
 	foreach ($descriptions as $key => $description) {
-		$panels[] = topx_intropage_panel('topx_fleet_' . $key, (string) $meta[$key]['title'], $description, 'quarter-panel', (bool) $meta[$key]['expandable']);
+		$panels[] = topx_intropage_panel('topx_fleet_' . $key, (string) $meta[$key]['title'], $description, 'quarter-panel');
 	}
 
-	$rankings = topx_drilldown_card_meta()['rankings'];
-	$sources  = db_fetch_assoc('SELECT id, dt_name
+	$sources = db_fetch_assoc('SELECT id, dt_name
 		FROM plugin_topx_source
 		ORDER BY id');
 
@@ -85,8 +84,7 @@ function topx_intropage_panels(): array {
 			'topx_fleet_src_' . (int) $source['id'],
 			(string) $source['dt_name'],
 			__('TopX rankings for %s.', (string) $source['dt_name'], 'topx'),
-			'half-panel',
-			(bool) $rankings['expandable']
+			'half-panel'
 		);
 	}
 
@@ -112,11 +110,11 @@ function topx_intropage_site_var_type(): string {
  * @param string $description The panel description.
  * @param string $width       The Intropage width: 'quarter-panel' (one of the
  *                            three dashboard columns) or 'half-panel' (two).
- * @param bool   $tall        Whether the card is tall (expandable).
  *
- * @return array The intropage_register_panel() definition.
+ * @return array The intropage_register_panel() definition. Every panel starts
+ *               at the 'normal' height; users grow it with Intropage's arrow.
  */
-function topx_intropage_panel(string $panel_id, string $name, string $description, string $width, bool $tall): array {
+function topx_intropage_panel(string $panel_id, string $name, string $description, string $width): array {
 	return [
 		'panel_id'     => $panel_id,
 		'plugin'       => 'topx',
@@ -125,7 +123,7 @@ function topx_intropage_panel(string $panel_id, string $name, string $descriptio
 		'class'        => 'topx',
 		'level'        => defined('PANEL_SYSTEM') ? PANEL_SYSTEM : 0,
 		'width'        => $width,
-		'height'       => $tall ? 'double' : 'normal',
+		'height'       => 'normal',
 		'refresh'      => 300,
 		'trefresh'     => 0,
 		'update_func'  => 'topx_intropage_update',
@@ -268,24 +266,40 @@ function topx_intropage_severity(array $payload): string {
 }
 
 /**
- * Renders a TopX panel's body and severity. Fixed cards reuse the Overview
- * card renderer in embed mode; data source panels reuse the Overview's
- * composite Rankings card, limited to the top 10 over the last day.
+ * The row budget of a panel, the way Intropage's core panels size themselves:
+ * the user's "Number of lines" setting, doubled or tripled for taller panels.
+ * Falls back to 5 when Intropage's helper is not loaded.
+ *
+ * @param array $panel   The Intropage panel (carries its height).
+ * @param int   $user_id The user the panel is rendered for.
+ *
+ * @return int The number of rows the panel body may use.
+ */
+function topx_intropage_lines(array $panel, int $user_id): int {
+	return function_exists('get_panel_lines_count') ? (int) get_panel_lines_count((string) ($panel['height'] ?? 'normal'), (int) $user_id) : 5;
+}
+
+/**
+ * Renders a TopX panel's body and severity within a row budget. Fixed cards
+ * reuse the Overview card renderer in embed mode; data source panels reuse the
+ * Overview's composite Rankings card over the last day, showing as many top
+ * rows as fit. Cut tables end with a "+N more" line.
  *
  * @param string $panel_id The panel id.
  * @param int[]  $sites    The normalized site ids (empty for All Sites).
+ * @param int    $lines    The row budget (see topx_intropage_lines()).
  *
  * @return array{html: string, severity: string}
  */
-function topx_intropage_render(string $panel_id, array $sites): array {
+function topx_intropage_render(string $panel_id, array $sites, int $lines = 5): array {
 	if (read_config_option('dsstats_enable') != 'on') {
 		return ['html' => '<p>' . __esc('Please enable and configure DS Stats to use TopX.', 'topx') . '</p>', 'severity' => 'none'];
 	}
 
 	if (preg_match('/^topx_fleet_src_([0-9]+)$/', $panel_id, $matches)) {
 		$ds_key   = -1 * (int) $matches[1];
-		$override = ['records' => 10, 'span' => 86400];
-		$html     = topx_overview_datasource_card_body($ds_key, 'rankings', $sites, $override);
+		$override = ['records' => 0, 'span' => 86400];
+		$html     = topx_overview_datasource_card_body($ds_key, 'rankings', $sites, $override, $lines);
 		$list     = topx_get_ds_list();
 		$severity = 'none';
 
@@ -304,7 +318,7 @@ function topx_intropage_render(string $panel_id, array $sites): array {
 		return ['html' => '<p>' . __esc('Unknown TopX panel.', 'topx') . '</p>', 'severity' => 'none'];
 	}
 
-	return ['html' => topx_overview_card_body($key, $sites, true), 'severity' => 'none'];
+	return ['html' => topx_overview_card_body($key, $sites, true, $lines), 'severity' => 'none'];
 }
 
 /**
@@ -324,7 +338,7 @@ function topx_intropage_update(array $panel, int $user_id): void {
 	global $config;
 
 	$sites  = topx_site_normalize($panel['vars']['site'] ?? '-1');
-	$result = topx_intropage_render((string) ($panel['panel_id'] ?? ''), $sites);
+	$result = topx_intropage_render((string) ($panel['panel_id'] ?? ''), $sites, topx_intropage_lines($panel, $user_id));
 	$html   = topx_intropage_css_link() . '<div class="topxIntropage">' . $result['html'] . '</div>';
 
 	if (strlen($html) > 60000) {
