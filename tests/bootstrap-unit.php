@@ -320,9 +320,9 @@ if (!function_exists('cacti_sizeof')) {
 }
 
 if (!function_exists('is_realm_allowed')) {
-	function is_realm_allowed($r) {
+	function is_realm_allowed($r, $u = 0) {
 		if (isset($GLOBALS['__test_is_realm_allowed']) && is_callable($GLOBALS['__test_is_realm_allowed'])) {
-			return ($GLOBALS['__test_is_realm_allowed'])($r);
+			return ($GLOBALS['__test_is_realm_allowed'])($r, $u);
 		}
 
 		return true;

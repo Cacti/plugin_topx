@@ -121,7 +121,7 @@ function topx_intropage_panel(string $panel_id, string $name, string $descriptio
 		'name'         => topx_intropage_truncate($name, 30),
 		'description'  => topx_intropage_truncate($description, 200),
 		'class'        => 'topx',
-		'level'        => defined('PANEL_SYSTEM') ? PANEL_SYSTEM : 0,
+		'level'        => defined('PANEL_USER') ? PANEL_USER : 1,
 		'width'        => $width,
 		'height'       => 'normal',
 		'refresh'      => 300,
@@ -179,12 +179,14 @@ function topx_intropage_sync(bool $force = false): void {
 		return;
 	}
 
-	$panels     = topx_intropage_panels();
-	$hash       = sha1(json_encode($panels) . topx_intropage_version());
+	$panels  = topx_intropage_panels();
+	$hash    = hash('sha256', json_encode($panels) . topx_intropage_version());
 	$enabled = [];
+	$levels  = [];
 
 	foreach (intropage_get_panel_registrations('topx') as $row) {
 		$enabled[$row['panel_id']] = (bool) ($row['enabled'] ?? true);
+		$levels[$row['panel_id']]  = (int) ($row['level'] ?? 1);
 	}
 
 	$registered = array_keys($enabled);
@@ -210,12 +212,72 @@ function topx_intropage_sync(bool $force = false): void {
 			$ok = false;
 
 			cacti_log('WARNING: TopX could not register Intropage panel ' . $panel['panel_id'] . ': ' . implode(' ', (array) $result), false, 'TOPX');
+		} elseif (isset($levels[$panel['panel_id']]) && $levels[$panel['panel_id']] === 0 && (int) $panel['level'] !== 0) {
+			topx_intropage_drop_shared_render($panel['panel_id']);
 		}
 	}
 
 	if ($ok) {
 		set_config_option('topx_intropage_sync', $hash);
 	}
+}
+
+/**
+ * Drops the shared (user 0) render of a panel that earlier releases registered
+ * as PANEL_SYSTEM. Intropage's registration update keeps that row, so without
+ * this it would still serve the fleet-wide render to everyone it was placed
+ * for, bypassing the per-user realm check. Its dashboard placements go with it;
+ * users with the TopX realm add the per-user panel again.
+ *
+ * @param string $panel_id The panel id.
+ *
+ * @return void
+ */
+function topx_intropage_drop_shared_render(string $panel_id): void {
+	$rows = db_fetch_assoc_prepared('SELECT id
+		FROM plugin_intropage_panel_data
+		WHERE panel_id = ?
+		AND user_id = 0',
+		[$panel_id]);
+
+	foreach ($rows as $row) {
+		db_execute_prepared('DELETE FROM plugin_intropage_panel_dashboard
+			WHERE panel_id = ?',
+			[(int) $row['id']]);
+	}
+
+	db_execute_prepared('DELETE FROM plugin_intropage_panel_data
+		WHERE panel_id = ?
+		AND user_id = 0',
+		[$panel_id]);
+}
+
+/**
+ * Whether a user holds the "View TopX Charts" realm (topx.php), the same check
+ * the TopX pages apply. Works without a session, so the poller can render a
+ * user's panel. The realm id is resolved from plugin_realms.
+ *
+ * @param int $user_id The user the panel is rendered for.
+ *
+ * @return bool False for user 0 or when the realm is not registered.
+ */
+function topx_intropage_realm_allowed(int $user_id): bool {
+	if ($user_id <= 0) {
+		return false;
+	}
+
+	$realm = (int) db_fetch_cell_prepared('SELECT id
+		FROM plugin_realms
+		WHERE plugin = ?
+		AND file = ?',
+		['topx', 'topx.php']);
+
+	if ($realm <= 0) {
+		return false;
+	}
+
+	// Plugin realms are stored in the auth tables offset by 100.
+	return (bool) is_realm_allowed($realm + 100, $user_id);
 }
 
 /**
@@ -344,16 +406,18 @@ function topx_intropage_render(string $panel_id, array $sites, int $lines = 5): 
 }
 
 /**
- * Intropage update_func for every TopX panel. TopX panels are PANEL_SYSTEM
- * panels, so they render fleet-wide and Intropage's panel grants control who
- * sees them. A Site selection passed by Intropage in $panel['vars']['site']
- * (an array of ints or a comma list) scopes the device-based figures; such a
- * filtered render is marked transient, so Intropage's save_panel_result()
- * buffers it for the current request instead of overwriting the shared,
- * fleet-wide stored result.
+ * Intropage update_func for every TopX panel. TopX panels are PANEL_USER
+ * panels, so Intropage keeps one render per user, and each render first checks
+ * that the user holds the "View TopX Charts" realm; without it the panel shows
+ * a grey permission notice and no data. TopX itself has no per-device
+ * permissions, so permitted users see the fleet, as on the TopX pages. A Site
+ * selection passed by Intropage in $panel['vars']['site'] (an array of ints or
+ * a comma list) scopes the device-based figures; such a filtered render is
+ * marked transient, so Intropage's save_panel_result() buffers it for the
+ * current request instead of overwriting the user's stored result.
  *
  * @param array $panel   The Intropage panel (panel_id, id, vars, ...).
- * @param int   $user_id The user the panel is rendered for (0 from the poller).
+ * @param int   $user_id The user the panel is rendered for.
  *
  * @return void
  *
@@ -361,6 +425,15 @@ function topx_intropage_render(string $panel_id, array $sites, int $lines = 5): 
  */
 function topx_intropage_update(array $panel, int $user_id): void {
 	global $config;
+
+	if (!topx_intropage_realm_allowed($user_id)) {
+		$panel['data']  = '<p class="ccEmpty">' . __esc('You do not have permission to view TopX.', 'topx') . '</p>';
+		$panel['alarm'] = 'grey';
+
+		save_panel_result($panel, $user_id);
+
+		return;
+	}
 
 	$sites  = topx_site_normalize($panel['vars']['site'] ?? '-1');
 	$result = topx_intropage_render((string) ($panel['panel_id'] ?? ''), $sites, topx_intropage_lines($panel, $user_id));

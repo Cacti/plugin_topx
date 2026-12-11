@@ -4,7 +4,7 @@ All notable changes to the TopX plugin are documented in this file.
 
 ## 1.3
 
-* feature: Publish the TopX Overview as Intropage panels when Intropage is installed: Catalogue Summary, Source Distribution, Uptime by Host, Data Sources, and a Rankings panel for each configured data source (`topx_fleet_src_<id>`). Panels register on install, re-sync from a new `poller_bottom` hook (hash-checked, and added on upgrade for existing installs) so added or removed data sources follow, and unregister on uninstall.
+* feature: Publish the TopX Overview as Intropage panels when Intropage is installed: Catalogue Summary, Source Distribution, Uptime by Host, Data Sources, and a Rankings panel for each configured data source (`topx_fleet_src_<id>`). The panels are per-user and show data only to users with the **View TopX Charts** realm. Panels register on install, re-sync from a new `poller_bottom` hook (hash-checked, and added on upgrade for existing installs) so added or removed data sources follow, and unregister on uninstall.
 * feature: Add a multi-select **Site** filter to the Overview (All Sites when nothing is selected, **No Site**, or any combination of Cacti sites). It scopes the device-based figures (data source counts, uptime and the data source rankings) and is remembered for the session.
 * issue: Rename the **Plugin TopX - View** realm to **View TopX Charts** and list it under the **Normal User** role on the user/group Permissions tab; list **Manage TopX Data Sources** under **General Administration**. Existing grants are kept, and both realm names are now translatable.
 

@@ -77,7 +77,7 @@ describe('topx_intropage_panels', function (): void {
 			expect(strlen($panel['update_func']))->toBeLessThanOrEqual(30);
 			expect(strlen($panel['class']))->toBeLessThanOrEqual(30);
 			expect(strlen($panel['width']))->toBeLessThanOrEqual(20);
-			expect($panel['level'])->toBe(0);
+			expect($panel['level'])->toBe(1);
 			expect($panel['request_vars'][0]['name'])->toBe('site');
 		}
 
@@ -199,6 +199,34 @@ describe('topx_intropage_sync', function (): void {
 		unset($GLOBALS['__test_intropage_numeric_list']);
 	});
 
+	it('hashes the definitions with SHA-256', function (): void {
+		topx_intropage_sync();
+
+		expect($GLOBALS['__test_set_config_option_calls'][0]['value'])->toMatch('/^[0-9a-f]{64}$/');
+	});
+
+	it('drops the shared render of a panel that changes from PANEL_SYSTEM to PANEL_USER', function (): void {
+		$GLOBALS['__test_intropage_registrations'] = [
+			['panel_id' => 'topx_fleet_summary', 'enabled' => '1', 'level' => '0'],
+			['panel_id' => 'topx_fleet_uptime', 'enabled' => '1', 'level' => '1'],
+		];
+
+		$GLOBALS['__test_db_fetch_assoc_prepared'] = function ($sql, $p) {
+			return str_contains($sql, 'FROM plugin_intropage_panel_data') ? [['id' => 41]] : [];
+		};
+
+		topx_intropage_sync();
+
+		$deletes = array_values(array_filter($GLOBALS['__test_db_calls'], fn($call) => str_starts_with($call['sql'], 'DELETE')));
+
+		expect($deletes)->toHaveCount(2);
+		expect($deletes[0]['sql'])->toContain('DELETE FROM plugin_intropage_panel_dashboard');
+		expect($deletes[0]['params'])->toBe([41]);
+		expect($deletes[1]['sql'])->toContain('DELETE FROM plugin_intropage_panel_data');
+		expect($deletes[1]['sql'])->toContain('AND user_id = 0');
+		expect($deletes[1]['params'])->toBe(['topx_fleet_summary']);
+	});
+
 	it('keeps the enabled state of panels that are already registered', function (): void {
 		$GLOBALS['__test_intropage_registrations'] = [
 			['panel_id' => 'topx_fleet_summary', 'enabled' => '0'],
@@ -264,18 +292,67 @@ describe('topx_intropage_update', function (): void {
 
 		$_SESSION = [];
 		$GLOBALS['__test_config_options']['dsstats_enable'] = 'on';
+
+		// The View TopX Charts realm is registered as id 7.
+		$GLOBALS['__test_db_fetch_cell_prepared'] = function ($sql, $p) {
+			return str_contains($sql, 'plugin_realms') ? 7 : '';
+		};
 	});
 
 	afterEach(function (): void {
 		topx_test_intropage_reset();
 
 		$_SESSION = [];
+		unset($GLOBALS['__test_is_realm_allowed']);
+	});
+
+	it('shows a grey permission notice and no data without the TopX realm', function (): void {
+		$GLOBALS['__test_is_realm_allowed'] = function ($realm, $user) {
+			$GLOBALS['__test_realm_checks'][] = [$realm, $user];
+
+			return false;
+		};
+
+		$GLOBALS['__test_db_fetch_assoc_prepared'] = function ($sql, $p) {
+			throw new RuntimeException('No data may be queried without the realm.');
+		};
+
+		topx_intropage_update(['id' => 5, 'panel_id' => 'topx_fleet_types'], 4);
+
+		$saved = $GLOBALS['__test_saved_panels'][0];
+
+		expect($GLOBALS['__test_realm_checks'])->toBe([[107, 4]]);
+		expect($saved['user_id'])->toBe(4);
+		expect($saved['panel']['data'])->toBe('<p class="ccEmpty">You do not have permission to view TopX.</p>');
+		expect($saved['panel']['alarm'])->toBe('grey');
+
+		unset($GLOBALS['__test_realm_checks']);
+	});
+
+	it('denies user 0 and an unregistered realm', function (): void {
+		expect(topx_intropage_realm_allowed(0))->toBeFalse();
+
+		$GLOBALS['__test_db_fetch_cell_prepared'] = function ($sql, $p) {
+			return '';
+		};
+
+		expect(topx_intropage_realm_allowed(4))->toBeFalse();
+	});
+
+	it('renders the data for a user with the TopX realm', function (): void {
+		$GLOBALS['__test_is_realm_allowed'] = function ($realm, $user) {
+			return $realm === 107 && $user === 4;
+		};
+
+		topx_intropage_update(['id' => 5, 'panel_id' => 'topx_fleet_summary'], 4);
+
+		expect($GLOBALS['__test_saved_panels'][0]['panel']['data'])->toContain('ccTiles');
 	});
 
 	it('asks for DS Stats when it is disabled', function (): void {
 		$GLOBALS['__test_config_options']['dsstats_enable'] = '';
 
-		topx_intropage_update(['id' => 5, 'panel_id' => 'topx_fleet_summary'], 0);
+		topx_intropage_update(['id' => 5, 'panel_id' => 'topx_fleet_summary'], 1);
 
 		expect($GLOBALS['__test_saved_panels'][0]['panel']['data'])->toContain('DS Stats');
 		expect($GLOBALS['__test_saved_panels'][0]['panel']['alarm'])->toBe('grey');
@@ -288,11 +365,11 @@ describe('topx_intropage_update', function (): void {
 			return [];
 		};
 
-		topx_intropage_update(['id' => 5, 'panel_id' => 'topx_fleet_summary', 'vars' => ['site' => [4, 0]]], 0);
+		topx_intropage_update(['id' => 5, 'panel_id' => 'topx_fleet_summary', 'vars' => ['site' => [4, 0]]], 1);
 
 		$saved = $GLOBALS['__test_saved_panels'][0];
 
-		expect($saved['user_id'])->toBe(0);
+		expect($saved['user_id'])->toBe(1);
 		expect($saved['panel']['data'])->toStartWith(topx_intropage_css_link() . '<div class="topxIntropage">');
 		expect(substr_count($saved['panel']['data'], '<link'))->toBe(1);
 		expect($saved['panel']['data'])->toContain('ccTiles');
@@ -304,9 +381,9 @@ describe('topx_intropage_update', function (): void {
 	});
 
 	it('marks only site-filtered renders transient so they do not overwrite the shared result', function (): void {
-		topx_intropage_update(['id' => 5, 'panel_id' => 'topx_fleet_summary'], 0);
-		topx_intropage_update(['id' => 5, 'panel_id' => 'topx_fleet_summary', 'vars' => ['site' => '-1']], 0);
-		topx_intropage_update(['id' => 5, 'panel_id' => 'topx_fleet_summary', 'vars' => ['site' => [4]]], 0);
+		topx_intropage_update(['id' => 5, 'panel_id' => 'topx_fleet_summary'], 1);
+		topx_intropage_update(['id' => 5, 'panel_id' => 'topx_fleet_summary', 'vars' => ['site' => '-1']], 1);
+		topx_intropage_update(['id' => 5, 'panel_id' => 'topx_fleet_summary', 'vars' => ['site' => [4]]], 1);
 
 		expect($GLOBALS['__test_saved_panels'][0]['panel'])->not->toHaveKey('transient');
 		expect($GLOBALS['__test_saved_panels'][1]['panel'])->not->toHaveKey('transient');
@@ -322,7 +399,7 @@ describe('topx_intropage_update', function (): void {
 				: [['dsname' => 'unsupported - Disk', 'dsid' => '9', 'dscount' => '1', 'sup' => 'false']];
 		};
 
-		topx_intropage_update(['id' => 8, 'panel_id' => 'topx_fleet_types'], 0);
+		topx_intropage_update(['id' => 8, 'panel_id' => 'topx_fleet_types'], 1);
 
 		expect($GLOBALS['__test_saved_panels'][0]['panel']['data'])->toContain('unsupported - Disk');
 
@@ -337,9 +414,9 @@ describe('topx_intropage_update', function (): void {
 			return [];
 		};
 
-		topx_intropage_update(['id' => 5, 'panel_id' => 'topx_fleet_summary', 'vars' => ['site' => '7,0,3']], 0);
-		topx_intropage_update(['id' => 5, 'panel_id' => 'topx_fleet_summary', 'vars' => ['site' => [7, 0, 3]]], 0);
-		topx_intropage_update(['id' => 5, 'panel_id' => 'topx_fleet_summary', 'vars' => ['site' => '-1']], 0);
+		topx_intropage_update(['id' => 5, 'panel_id' => 'topx_fleet_summary', 'vars' => ['site' => '7,0,3']], 1);
+		topx_intropage_update(['id' => 5, 'panel_id' => 'topx_fleet_summary', 'vars' => ['site' => [7, 0, 3]]], 1);
+		topx_intropage_update(['id' => 5, 'panel_id' => 'topx_fleet_summary', 'vars' => ['site' => '-1']], 1);
 
 		expect($GLOBALS['__test_intropage_params'][0])->toBe([3, 7]);
 		expect($GLOBALS['__test_intropage_params'][2])->toBe([3, 7]);
@@ -367,7 +444,7 @@ describe('topx_intropage_update', function (): void {
 			return 12;
 		};
 
-		topx_intropage_update(['id' => 6, 'panel_id' => 'topx_fleet_src_7'], 0);
+		topx_intropage_update(['id' => 6, 'panel_id' => 'topx_fleet_src_7'], 1);
 
 		$saved = $GLOBALS['__test_saved_panels'][0]['panel'];
 
@@ -401,7 +478,7 @@ describe('topx_intropage_update', function (): void {
 			return ['hash' => 'abc', 'operation' => 'cpu=cpu', 'final_operation' => 'strip', 'final_unit' => '%', 'final_number' => '', 'final_decimals' => '0'];
 		};
 
-		topx_intropage_update(['id' => 6, 'panel_id' => 'topx_fleet_src_7', 'height' => 'normal'], 0);
+		topx_intropage_update(['id' => 6, 'panel_id' => 'topx_fleet_src_7', 'height' => 'normal'], 1);
 
 		$data = $GLOBALS['__test_saved_panels'][0]['panel']['data'];
 
@@ -419,15 +496,15 @@ describe('topx_intropage_update', function (): void {
 	});
 
 	it('shows a grey notice for a removed data source', function (): void {
-		topx_intropage_update(['id' => 6, 'panel_id' => 'topx_fleet_src_7'], 0);
+		topx_intropage_update(['id' => 6, 'panel_id' => 'topx_fleet_src_7'], 1);
 
 		expect($GLOBALS['__test_saved_panels'][0]['panel']['data'])->toContain('no longer available');
 		expect($GLOBALS['__test_saved_panels'][0]['panel']['alarm'])->toBe('grey');
 	});
 
 	it('rejects an unknown panel id', function (): void {
-		topx_intropage_update(['id' => 7, 'panel_id' => 'topx_fleet_bogus'], 0);
-		topx_intropage_update(['id' => 7, 'panel_id' => 'other_summary'], 0);
+		topx_intropage_update(['id' => 7, 'panel_id' => 'topx_fleet_bogus'], 1);
+		topx_intropage_update(['id' => 7, 'panel_id' => 'other_summary'], 1);
 
 		expect($GLOBALS['__test_saved_panels'][0]['panel']['data'])->toContain('Unknown TopX panel.');
 		expect($GLOBALS['__test_saved_panels'][1]['panel']['data'])->toContain('Unknown TopX panel.');
@@ -463,7 +540,7 @@ describe('topx_intropage_update', function (): void {
 			return $rows;
 		};
 
-		topx_intropage_update(['id' => 8, 'panel_id' => 'topx_fleet_types', 'height' => 'normal'], 0);
+		topx_intropage_update(['id' => 8, 'panel_id' => 'topx_fleet_types', 'height' => 'normal'], 1);
 
 		$data = $GLOBALS['__test_saved_panels'][0]['panel']['data'];
 
@@ -472,7 +549,7 @@ describe('topx_intropage_update', function (): void {
 		expect($data)->toContain('+5 more');
 		expect(substr_count($data, 'topxDashMore'))->toBe(1);
 
-		topx_intropage_update(['id' => 8, 'panel_id' => 'topx_fleet_types', 'height' => 'triple'], 0);
+		topx_intropage_update(['id' => 8, 'panel_id' => 'topx_fleet_types', 'height' => 'triple'], 1);
 
 		expect(substr_count($GLOBALS['__test_saved_panels'][1]['panel']['data'], '<tr>'))->toBe(9);
 		expect($GLOBALS['__test_saved_panels'][1]['panel']['data'])->not->toContain('topxDashMore');
@@ -507,7 +584,7 @@ describe('topx_intropage_update', function (): void {
 			return $rows;
 		};
 
-		topx_intropage_update(['id' => 8, 'panel_id' => 'topx_fleet_types'], 0);
+		topx_intropage_update(['id' => 8, 'panel_id' => 'topx_fleet_types'], 1);
 
 		$data = $GLOBALS['__test_saved_panels'][0]['panel']['data'];
 

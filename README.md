@@ -87,7 +87,7 @@ for the session.
 ## Intropage integration
 
 When the Intropage plugin is installed, TopX registers its Overview cards as
-Intropage panels (class `topx`, `PANEL_SYSTEM`, refreshed every 5 minutes):
+Intropage panels (class `topx`, `PANEL_USER`, refreshed every 5 minutes):
 
 | Panel id | Title | Width (of Intropage's 3 columns) |
 | --- | --- | --- |
@@ -110,8 +110,16 @@ Each panel links `css/intropage.css`, whose rules are all scoped to the panel's
 
 Panels register on install, re-sync on every poller run through the
 `poller_bottom` hook (skipped while nothing changed, so adding or removing a data
-source adds or removes its panel), and unregister on uninstall. Intropage's
-panel grants control who sees them.
+source adds or removes its panel), and unregister on uninstall. A re-sync keeps
+the enabled state an administrator set.
+
+The panels are per-user (`PANEL_USER`): Intropage keeps one render per user,
+and each render checks the **View TopX Charts** realm (`topx.php`) for that
+user. A user without the realm sees a grey "You do not have permission to view
+TopX." notice and no data, even if granted the panel in Intropage. If an
+earlier build registered the panels as `PANEL_SYSTEM`, the sync re-registers
+them and deletes their shared (user 0) render and its dashboard placements, so
+users with the realm add the panels again.
 
 Every panel declares a `site` request variable (type `numeric_list` when the
 installed Intropage supports it, otherwise `string`; default `-1`):
