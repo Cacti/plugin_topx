@@ -107,6 +107,17 @@ function topx_intropage_panels(): array {
 }
 
 /**
+ * The request variable type for the panels' site selection: Intropage's
+ * numeric_list when the installed Intropage supports it, otherwise string,
+ * since older releases reject unknown types and with them the whole panel.
+ *
+ * @return string 'numeric_list' or 'string'.
+ */
+function topx_intropage_site_var_type(): string {
+	return (function_exists('intropage_registration_request_var_types') && isset(intropage_registration_request_var_types()['numeric_list'])) ? 'numeric_list' : 'string';
+}
+
+/**
  * Builds a single TopX Intropage panel definition.
  *
  * @param string $panel_id    The panel id.
@@ -132,7 +143,7 @@ function topx_intropage_panel(string $panel_id, string $name, string $descriptio
 		'update_func'  => 'topx_intropage_update',
 		'include_file' => 'plugins/topx/includes/intropage.php',
 		'enabled'      => true,
-		'request_vars' => [['name' => 'site', 'type' => 'string', 'required' => false, 'default' => '-1']],
+		'request_vars' => [['name' => 'site', 'type' => topx_intropage_site_var_type(), 'required' => false, 'default' => '-1']],
 	];
 }
 
@@ -312,7 +323,7 @@ function topx_intropage_render(string $panel_id, array $sites): array {
  * Intropage update_func for every TopX panel. TopX panels are PANEL_SYSTEM
  * panels, so they render fleet-wide and Intropage's panel grants control who
  * sees them. A Site selection passed by Intropage in $panel['vars']['site']
- * scopes the device-based figures.
+ * (an array of ints or a comma list) scopes the device-based figures.
  *
  * @param array $panel   The Intropage panel (panel_id, id, vars, ...).
  * @param int   $user_id The user the panel is rendered for (0 from the poller).

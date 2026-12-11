@@ -105,7 +105,8 @@ Panels register on install, re-sync on every poller run through the
 source adds or removes its panel), and unregister on uninstall. Intropage's
 panel grants control who sees them.
 
-Every panel declares a `site` request variable (type `string`, default `-1`):
+Every panel declares a `site` request variable (type `numeric_list` when the
+installed Intropage supports it, otherwise `string`; default `-1`):
 `-1` or empty is All Sites, `0` is No Site, a positive value is a site id, and
 values may be combined as a comma list or an array of ints (e.g. `3,7,0`). When
 Intropage passes it as `$panel['vars']['site']`, the panel is scoped like the

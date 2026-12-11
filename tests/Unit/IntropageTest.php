@@ -40,6 +40,8 @@ describe('TopX Intropage panels without Intropage', function (): void {
 			$this->markTestSkipped('The Intropage stubs were already loaded by an earlier test.');
 		}
 
+		expect(topx_intropage_site_var_type())->toBe('string');
+
 		topx_intropage_sync(true);
 		topx_intropage_unregister();
 
@@ -178,6 +180,28 @@ describe('topx_intropage_sync', function (): void {
 		expect($GLOBALS['__test_cacti_log'][0])->toBe('WARNING: TopX could not register Intropage panel topx_fleet_uptime: Bad width.');
 	});
 
+	it('declares the site variable as numeric_list only when Intropage supports it', function (): void {
+		unset($GLOBALS['__test_intropage_numeric_list']);
+
+		expect(topx_intropage_site_var_type())->toBe('string');
+
+		topx_intropage_sync();
+
+		$hash = $GLOBALS['__test_set_config_option_calls'][0]['value'];
+
+		$GLOBALS['__test_intropage_numeric_list'] = true;
+
+		expect(topx_intropage_site_var_type())->toBe('numeric_list');
+		expect(topx_intropage_panels()[0]['request_vars'][0])->toBe(['name' => 'site', 'type' => 'numeric_list', 'required' => false, 'default' => '-1']);
+
+		topx_intropage_sync();
+
+		// The changed definition changes the hash, so an Intropage upgrade re-registers.
+		expect($GLOBALS['__test_set_config_option_calls'][1]['value'])->not->toBe($hash);
+
+		unset($GLOBALS['__test_intropage_numeric_list']);
+	});
+
 	it('unregisters every TopX panel', function (): void {
 		topx_intropage_unregister();
 
@@ -255,6 +279,24 @@ describe('topx_intropage_update', function (): void {
 		expect($saved['panel']['data'])->not->toContain('ccCardHeader');
 		expect($saved['panel']['alarm'])->toBe('grey');
 		expect($GLOBALS['__test_intropage_params'][0])->toBe([4]);
+
+		unset($GLOBALS['__test_intropage_params']);
+	});
+
+	it('accepts the site selection as a comma list as well as an array', function (): void {
+		$GLOBALS['__test_db_fetch_assoc_prepared'] = function ($sql, $p) {
+			$GLOBALS['__test_intropage_params'][] = $p;
+
+			return [];
+		};
+
+		topx_intropage_update(['id' => 5, 'panel_id' => 'topx_fleet_summary', 'vars' => ['site' => '7,0,3']], 0);
+		topx_intropage_update(['id' => 5, 'panel_id' => 'topx_fleet_summary', 'vars' => ['site' => [7, 0, 3]]], 0);
+		topx_intropage_update(['id' => 5, 'panel_id' => 'topx_fleet_summary', 'vars' => ['site' => '-1']], 0);
+
+		expect($GLOBALS['__test_intropage_params'][0])->toBe([3, 7]);
+		expect($GLOBALS['__test_intropage_params'][2])->toBe([3, 7]);
+		expect($GLOBALS['__test_intropage_params'][4])->toBe([]);
 
 		unset($GLOBALS['__test_intropage_params']);
 	});

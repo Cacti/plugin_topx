@@ -464,6 +464,16 @@ if (!function_exists('topx_test_load_intropage_stubs')) {
 			return 0;
 		}
 
+		function intropage_registration_request_var_types(): array {
+			$types = ['integer' => '', 'numeric' => '', 'boolean' => '', 'alphanumeric' => '', 'string' => ''];
+
+			if (!empty($GLOBALS['__test_intropage_numeric_list'])) {
+				$types['numeric_list'] = '';
+			}
+
+			return $types;
+		}
+
 		function save_panel_result(array $panel, int $user_id = 0): void {
 			$GLOBALS['__test_saved_panels'][] = ['panel' => $panel, 'user_id' => $user_id];
 		}
