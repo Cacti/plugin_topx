@@ -149,6 +149,22 @@ function topx_intropage_version(): string {
 }
 
 /**
+ * The stylesheet link prefixed to every TopX panel. Intropage loads only the
+ * shared Card API stylesheet, so css/intropage.css styles the TopX classes the
+ * panels use, scoped to the .topxIntropage panel wrapper. The plugin version is
+ * a cache-buster.
+ *
+ * @return string The <link> element.
+ *
+ * @global array $config Cacti global configuration array.
+ */
+function topx_intropage_css_link(): string {
+	global $config;
+
+	return "<link rel='stylesheet' href='" . html_escape($config['url_path'] . 'plugins/topx/css/intropage.css?v=' . rawurlencode(topx_intropage_version())) . "'>";
+}
+
+/**
  * Registers the TopX panels with Intropage. Cheap when nothing changed: the
  * definitions and plugin version are hashed and the work is skipped while the
  * stored hash and the registered panel count still match. Panels of data
@@ -310,7 +326,7 @@ function topx_intropage_update(array $panel, int $user_id): void {
 
 	$sites  = topx_site_normalize($panel['vars']['site'] ?? '-1');
 	$result = topx_intropage_render((string) ($panel['panel_id'] ?? ''), $sites);
-	$html   = $result['html'];
+	$html   = topx_intropage_css_link() . '<div class="topxIntropage">' . $result['html'] . '</div>';
 
 	if (strlen($html) > 60000) {
 		$html = '<p>' . __esc('Too much data to show here.', 'topx') . ' <a class="pic" href="' . html_escape($config['url_path'] . 'plugins/topx/topx.php?action=dashboard') . '">' . __esc('Open the TopX Overview', 'topx') . '</a></p>';

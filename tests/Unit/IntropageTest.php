@@ -95,6 +95,27 @@ describe('topx_intropage_panels', function (): void {
 		expect(topx_intropage_truncate(str_repeat('é', 20), 30))->toBe(str_repeat('é', 13) . '...');
 	});
 
+	it('links the scoped panel stylesheet with a version cache-buster', function (): void {
+		$version = parse_ini_file(dirname(__DIR__, 2) . '/INFO', true)['info']['version'];
+
+		expect(topx_intropage_css_link())->toBe("<link rel='stylesheet' href='/cacti/plugins/topx/css/intropage.css?v=" . $version . "'>");
+		expect(is_readable(dirname(__DIR__, 2) . '/css/intropage.css'))->toBeTrue();
+	});
+
+	it('keeps every rule of the linked stylesheet scoped to the panel wrapper', function (): void {
+		$css = preg_replace('~/\*.*?\*/~s', '', (string) file_get_contents(dirname(__DIR__, 2) . '/css/intropage.css'));
+
+		preg_match_all('/([^{}]+)\{/', $css, $matches);
+
+		expect($matches[1])->not->toBeEmpty();
+
+		foreach ($matches[1] as $group) {
+			foreach (explode(',', $group) as $selector) {
+				expect(trim($selector))->toStartWith('.topxIntropage ');
+			}
+		}
+	});
+
 	it('reads the plugin version from INFO', function (): void {
 		expect(topx_intropage_version())->toBe(parse_ini_file(dirname(__DIR__, 2) . '/INFO', true)['info']['version']);
 	});
@@ -228,6 +249,8 @@ describe('topx_intropage_update', function (): void {
 		$saved = $GLOBALS['__test_saved_panels'][0];
 
 		expect($saved['user_id'])->toBe(0);
+		expect($saved['panel']['data'])->toStartWith(topx_intropage_css_link() . '<div class="topxIntropage">');
+		expect(substr_count($saved['panel']['data'], '<link'))->toBe(1);
 		expect($saved['panel']['data'])->toContain('ccTiles');
 		expect($saved['panel']['data'])->not->toContain('ccCardHeader');
 		expect($saved['panel']['alarm'])->toBe('grey');
@@ -304,6 +327,7 @@ describe('topx_intropage_update', function (): void {
 		$data = $GLOBALS['__test_saved_panels'][0]['panel']['data'];
 
 		expect(strlen($data))->toBeLessThan(60000);
+		expect(substr_count($data, '<link'))->toBeLessThanOrEqual(1);
 		expect($data)->toContain('Too much data to show here.');
 		expect($data)->toContain('plugins/topx/topx.php?action=dashboard');
 	});

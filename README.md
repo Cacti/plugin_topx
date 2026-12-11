@@ -97,6 +97,8 @@ Intropage panels (class `topx`, `PANEL_SYSTEM`, refreshed every 5 minutes):
 There is one `topx_fleet_src_<id>` Rankings panel (top 10 over the last day) per
 configured TopX data source. Its alarm reflects the worst Normal/Warning/Alert
 band among the ranked rows; the other panels stay grey.
+Each panel links `css/intropage.css`, whose rules are all scoped to the panel's
+`.topxIntropage` wrapper, because Intropage loads only the Card API stylesheet.
 
 Panels register on install, re-sync on every poller run through the
 `poller_bottom` hook (skipped while nothing changed, so adding or removing a data
