@@ -146,24 +146,56 @@ describe('topx_overview_sites', function (): void {
 });
 
 describe('topx_dashboard_toolbar_site', function (): void {
-	afterEach(function (): void {
-		unset($GLOBALS['__test_db_fetch_assoc']);
-	});
+	beforeEach(function (): void {
+		$this->base = $GLOBALS['config']['base_path'];
+		$this->tmp  = sys_get_temp_dir() . '/topx_select2_' . uniqid();
 
-	it('renders a multi-select with No Site and every site, marking the selection', function (): void {
+		mkdir($this->tmp . '/include/js', 0777, true);
+		touch($this->tmp . '/include/js/select2.js');
+
 		$GLOBALS['__test_db_fetch_assoc'] = function ($sql) {
 			return [['id' => 3, 'name' => 'Edge <A>'], ['id' => 8, 'name' => 'Core']];
 		};
+	});
+
+	afterEach(function (): void {
+		$GLOBALS['config']['base_path'] = $this->base;
+
+		unlink($this->tmp . '/include/js/select2.js');
+		rmdir($this->tmp . '/include/js');
+		rmdir($this->tmp . '/include');
+		rmdir($this->tmp);
+
+		unset($GLOBALS['__test_db_fetch_assoc']);
+	});
+
+	it('uses core select2 when the core ships it and lists All Sites first', function (): void {
+		$GLOBALS['config']['base_path'] = $this->tmp;
+
+		expect(topx_dashboard_site_select2())->toBeTrue();
 
 		ob_start();
 		topx_dashboard_toolbar_site([0, 8]);
 		$html = ob_get_clean();
 
-		expect($html)->toContain("<select id=\"site\" class=\"topxSiteFilter\" multiple");
-		expect($html)->toContain('data-none-text="All Sites"');
-		expect($html)->toContain('<option value="0" selected>No Site</option>');
-		expect($html)->toContain('<option value="3">Edge &lt;A&gt;</option>');
-		expect($html)->toContain('<option value="8" selected>Core</option>');
+		expect($html)->toContain('<select id="site" class="select2-multi-count topxSiteFilter" multiple');
+		expect($html)->toContain('data-select-all-value="-1"');
+		expect($html)->toContain('data-select-all-text="All Sites"');
+		expect($html)->toMatch('~<option value="-1">All Sites</option><option value="0" selected>No Site</option><option value="3">Edge &lt;A&gt;</option><option value="8" selected>Core</option>~');
+	});
+
+	it('falls back to jquery.multiselect and selects All Sites for an empty selection', function (): void {
+		$GLOBALS['config']['base_path'] = $this->tmp . '/missing';
+
+		expect(topx_dashboard_site_select2())->toBeFalse();
+
+		ob_start();
+		topx_dashboard_toolbar_site([]);
+		$html = ob_get_clean();
+
+		expect($html)->toContain('<select id="site" class="multiselect topxSiteFilter" multiple');
+		expect($html)->toContain('<option value="-1" selected>All Sites</option><option value="0">No Site</option>');
+		expect($html)->not->toContain(' selected>Core');
 	});
 });
 

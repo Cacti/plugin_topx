@@ -404,16 +404,36 @@ function initTopxDashboard() {
 	});
 }
 
-/** The Site filter selection as a comma list of site ids, or -1 (All Sites)
- *  when nothing is selected. */
+/** The Site filter selection as a comma list of site ids, or -1 when nothing
+ *  or All Sites (-1) is selected. */
 function topxSiteValue(site) {
 	var values = $(site).val() || [];
-	return values.length ? values.join(',') : '-1';
+	return (!values.length || $.inArray('-1', values) > -1) ? '-1' : values.join(',');
 }
 
-/** Turn the Site filter into a jQuery multiselect when the widget is loaded,
- *  else keep the native multiple select, and reload through the dashboard's
- *  filter path once the selection actually changed. */
+/** Apply the All Sites rules after the option `clicked` was (un)checked:
+ *  checking All Sites clears every site, any other change clears All Sites,
+ *  and an empty selection becomes All Sites. Returns the new value list. */
+function topxSiteExclusive(values, clicked, checked) {
+	values = $.grep(values || [], function(value) {
+		return value !== clicked;
+	});
+	if (checked) {
+		if (clicked === '-1') {
+			return ['-1'];
+		}
+		values.push(clicked);
+	}
+	values = $.grep(values, function(value) {
+		return value !== '-1';
+	});
+	return values.length ? values : ['-1'];
+}
+
+/** Wire the Site filter: core's select2 "N selected" widget when Cacti
+ *  initializes it (select2-multi-count), else a header-less jQuery multiselect,
+ *  else the native multiple select. All Sites stays exclusive and the
+ *  dashboard reloads once per user change. */
 function topxSiteFilterInit(reload) {
 	var site = $('#site.topxSiteFilter');
 	if (!site.length) {
@@ -425,21 +445,61 @@ function topxSiteFilterInit(reload) {
 			reload();
 		}
 	};
-	if ($.fn.multiselect) {
+	if (site.hasClass('select2-multi-count')) {
+		var syncing = false;
+		site.off('.topxsite')
+			.on('select2:select.topxsite select2:unselect.topxsite', function(event) {
+				var instance = site.data('select2');
+				if (syncing || !instance) {
+					return;
+				}
+				var target = topxSiteExclusive(site.val(), String(event.params.data.id), event.type === 'select2:select');
+				// Change the selection through select2's own events so the open
+				// dropdown's checkboxes redraw along with the summary label.
+				syncing = true;
+				site.find('option').each(function() {
+					var want = $.inArray(this.value, target) > -1;
+					if (this.selected !== want) {
+						instance.trigger(want ? 'select' : 'unselect', {data: {id: this.value, text: this.text, element: this}});
+					}
+				});
+				syncing = false;
+				if (instance.results && instance.results.setClasses) {
+					instance.results.setClasses();
+				}
+			})
+			.on('select2:close.topxsite', function() {
+				// Defer past select2's own close teardown.
+				setTimeout(changed, 0);
+			});
+	} else if ($.fn.multiselect) {
 		site.multiselect({
-			noneSelectedText: site.data('noneText'),
+			header: false,
+			noneSelectedText: site.data('selectAllText'),
 			selectedText: site.data('selectedText'),
 			selectedList: 2,
-			header: true,
-			checkAllText: site.data('checkAllText'),
-			uncheckAllText: site.data('uncheckAllText'),
+			click: function(event, ui) {
+				// The widget updates the <option> after this callback returns.
+				setTimeout(function() {
+					site.val(topxSiteExclusive(site.val(), String(ui.value), ui.checked));
+					site.multiselect('refresh');
+				}, 0);
+			},
 			close: changed
 		});
 	} else {
-		site.off('change.topxdash').on('change.topxdash', changed);
+		var previous = site.val() || [];
+		site.off('change.topxdash').on('change.topxdash', function() {
+			var now   = site.val() || [];
+			var added = $.grep(now, function(value) {
+				return $.inArray(value, previous) < 0;
+			});
+			previous = $.inArray('-1', added) > -1 ? ['-1'] : topxSiteExclusive(now, '', false);
+			site.val(previous);
+			changed();
+		});
 	}
 }
-
 /** Format a chart value for display with the browser locale's thousands
  *  separators and at most two decimals, so huge raw floats (e.g.
  *  16835076.05555555) read as 16,835,076.06. */

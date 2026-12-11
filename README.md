@@ -75,9 +75,12 @@ source definitions and stored averages.
 
 ## Site filter
 
-The **Overview** toolbar has a multi-select **Site** filter. Leave it empty for
-All Sites, or pick **No Site** (devices without a site, or whose site no longer
-exists) and any Cacti sites. It scopes the device-based figures: data source
+The **Overview** toolbar has a multi-select **Site** filter. **All Sites** (the
+default) is exclusive: choosing it clears every other choice, choosing a site
+clears it, and clearing everything brings it back. Otherwise pick **No Site**
+(devices without a site, or whose site no longer exists) and any Cacti sites.
+On Cacti cores that ship select2 it uses core's "N Selected" multi-select,
+otherwise a jQuery multiselect. It scopes the device-based figures: data source
 counts, Uptime by Host and the per-data-source cards. The choice is remembered
 for the session.
 

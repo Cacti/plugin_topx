@@ -1012,10 +1012,26 @@ function topx_overview_sites(): array {
 }
 
 /**
- * Render the Overview's multi-select Cacti Site filter: a "No Site" option plus
- * every Cacti site. Nothing selected means All Sites. js/topx_dashboard.js turns
- * it into a jQuery multiselect when available and reloads the Overview with the
- * selection joined by commas (-1 when empty).
+ * Whether the running Cacti core ships its select2 "N selected" multi-select
+ * (the select2-multi-count class initialized by layout.js applySkin()).
+ *
+ * @return bool True when include/js/select2.js exists.
+ *
+ * @global array $config Cacti global configuration array.
+ */
+function topx_dashboard_site_select2(): bool {
+	global $config;
+
+	return file_exists($config['base_path'] . '/include/js/select2.js');
+}
+
+/**
+ * Render the Overview's multi-select Cacti Site filter: "All Sites" (-1) first,
+ * then "No Site" (0) and every Cacti site. All Sites is selected when no site
+ * is. On cores with select2 the select uses core's select2-multi-count widget;
+ * otherwise js/topx_dashboard.js turns it into a jQuery multiselect. The script
+ * keeps All Sites exclusive and reloads the Overview with the selection joined
+ * by commas (-1 for All Sites).
  *
  * @param int[] $selected The normalized site ids (empty for All Sites).
  *
@@ -1027,11 +1043,12 @@ function topx_dashboard_toolbar_site(array $selected): void {
 		ORDER BY name');
 
 	print '<label class="ccToolbarLabel" for="site">' . __esc('Site', 'topx') . '</label>';
-	print '<select id="site" class="topxSiteFilter" multiple'
-		. ' data-none-text="' . __esc('All Sites', 'topx') . '"'
-		. ' data-selected-text="' . __esc('# Selected', 'topx') . '"'
-		. ' data-check-all-text="' . __esc('Check All', 'topx') . '"'
-		. ' data-uncheck-all-text="' . __esc('Uncheck All', 'topx') . '">';
+	print '<select id="site" class="' . (topx_dashboard_site_select2() ? 'select2-multi-count' : 'multiselect') . ' topxSiteFilter" multiple'
+		. ' data-select-all-value="-1"'
+		. ' data-select-all-text="' . __esc('All Sites', 'topx') . '"'
+		. ' data-select-count-text="' . __esc('Selected', 'topx') . '"'
+		. ' data-selected-text="' . __esc('# Selected', 'topx') . '">';
+	print '<option value="-1"' . (cacti_sizeof($selected) ? '' : ' selected') . '>' . __esc('All Sites', 'topx') . '</option>';
 	print '<option value="0"' . (in_array(0, $selected, true) ? ' selected' : '') . '>' . __esc('No Site', 'topx') . '</option>';
 
 	foreach ($sites as $site) {
