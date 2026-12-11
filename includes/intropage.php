@@ -32,20 +32,6 @@
 include_once(__DIR__ . '/dashboard.php');
 include_once(__DIR__ . '/sources.php');
 
-/**
- * Maps an Overview card span (out of 8) to an Intropage panel width.
- *
- * @param int $span The card's grid span.
- *
- * @return string 'quarter-panel', 'half-panel' or 'full-panel'.
- */
-function topx_intropage_width(int $span): string {
-	if ($span <= 2) {
-		return 'quarter-panel';
-	}
-
-	return $span >= 6 ? 'full-panel' : 'half-panel';
-}
 
 /**
  * Cuts a string to a byte length without splitting a multibyte character,
@@ -67,8 +53,9 @@ function topx_intropage_truncate(string $text, int $bytes): string {
 
 /**
  * The Intropage panel definitions: one per fixed Overview card (summary,
- * distribution, uptime, types) plus one Rankings panel per configured TopX
- * data source, keyed topx_fleet_src_<source id>.
+ * distribution, uptime, types), each one dashboard column wide, plus one
+ * two-column Rankings panel per configured TopX data source, keyed
+ * topx_fleet_src_<source id>.
  *
  * @return array A list of intropage_register_panel() definitions.
  */
@@ -85,7 +72,7 @@ function topx_intropage_panels(): array {
 	$panels = [];
 
 	foreach ($descriptions as $key => $description) {
-		$panels[] = topx_intropage_panel('topx_fleet_' . $key, (string) $meta[$key]['title'], $description, (int) $meta[$key]['span'], (bool) $meta[$key]['expandable']);
+		$panels[] = topx_intropage_panel('topx_fleet_' . $key, (string) $meta[$key]['title'], $description, 'quarter-panel', (bool) $meta[$key]['expandable']);
 	}
 
 	$rankings = topx_drilldown_card_meta()['rankings'];
@@ -98,7 +85,7 @@ function topx_intropage_panels(): array {
 			'topx_fleet_src_' . (int) $source['id'],
 			(string) $source['dt_name'],
 			__('TopX rankings for %s.', (string) $source['dt_name'], 'topx'),
-			(int) $rankings['span'],
+			'half-panel',
 			(bool) $rankings['expandable']
 		);
 	}
@@ -123,12 +110,13 @@ function topx_intropage_site_var_type(): string {
  * @param string $panel_id    The panel id.
  * @param string $name        The panel title.
  * @param string $description The panel description.
- * @param int    $span        The Overview card span (out of 8).
+ * @param string $width       The Intropage width: 'quarter-panel' (one of the
+ *                            three dashboard columns) or 'half-panel' (two).
  * @param bool   $tall        Whether the card is tall (expandable).
  *
  * @return array The intropage_register_panel() definition.
  */
-function topx_intropage_panel(string $panel_id, string $name, string $description, int $span, bool $tall): array {
+function topx_intropage_panel(string $panel_id, string $name, string $description, string $width, bool $tall): array {
 	return [
 		'panel_id'     => $panel_id,
 		'plugin'       => 'topx',
@@ -136,7 +124,7 @@ function topx_intropage_panel(string $panel_id, string $name, string $descriptio
 		'description'  => topx_intropage_truncate($description, 200),
 		'class'        => 'topx',
 		'level'        => defined('PANEL_SYSTEM') ? PANEL_SYSTEM : 0,
-		'width'        => topx_intropage_width($span),
+		'width'        => $width,
 		'height'       => $tall ? 'double' : 'normal',
 		'refresh'      => 300,
 		'trefresh'     => 0,

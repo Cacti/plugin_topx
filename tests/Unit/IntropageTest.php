@@ -80,18 +80,14 @@ describe('topx_intropage_panels', function (): void {
 			expect($panel['request_vars'][0]['name'])->toBe('site');
 		}
 
-		expect($panels[0]['width'])->toBe('half-panel');
+		expect(array_column(array_slice($panels, 0, 4), 'width'))->toBe(array_fill(0, 4, 'quarter-panel'));
 		expect($panels[3]['height'])->toBe('double');
 		expect($panels[4]['name'])->toBe('Interface - Errors_in + Dis...');
-		expect($panels[4]['width'])->toBe('full-panel');
+		expect($panels[4]['width'])->toBe('half-panel');
+		expect($panels[5]['width'])->toBe('half-panel');
 		expect($panels[5]['name'])->toBe('APC load');
 	});
 
-	it('maps card spans to panel widths', function (): void {
-		expect(topx_intropage_width(2))->toBe('quarter-panel');
-		expect(topx_intropage_width(4))->toBe('half-panel');
-		expect(topx_intropage_width(8))->toBe('full-panel');
-	});
 
 	it('truncates without splitting a multibyte character', function (): void {
 		expect(topx_intropage_truncate(str_repeat('é', 20), 30))->toBe(str_repeat('é', 13) . '...');
