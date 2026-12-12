@@ -1,0 +1,82 @@
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group, Inc.                           |
+ | Copyright (C) 2015-2026 Petr Macek                                      |
+ |                                                                         |
+ | This program is free software; you can redistribute it and/or           |
+ | modify it under the terms of the GNU General Public License             |
+ | as published by the Free Software Foundation; either version 2          |
+ | of the License, or (at your option) any later version.                  |
+ |                                                                         |
+ | This program is distributed in the hope that it will be useful,         |
+ | but WITHOUT ANY WARRANTY; without even the implied warranty of          |
+ | MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the           |
+ | GNU General Public License for more details.                            |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDtool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+*/
+
+/*
+ * Styles for the TopX Intropage panels. Intropage loads only the shared Card
+ * API stylesheet, so the TopX-specific classes the panels use are styled here.
+ * Every rule is scoped to the .topxIntropage panel wrapper so nothing leaks
+ * into the rest of the Intropage page. Colours derive from currentColor, so the
+ * panels follow every Cacti theme without per-theme overrides.
+ */
+
+.topxIntropage .topxDashTable {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 12px;
+}
+
+.topxIntropage .topxDashTable th,
+.topxIntropage .topxDashTable td {
+	padding: 6px 8px;
+	text-align: left;
+	vertical-align: middle;
+	overflow-wrap: anywhere;
+}
+
+.topxIntropage .topxDashTable tbody tr + tr > th,
+.topxIntropage .topxDashTable tbody tr + tr > td {
+	border-top: 1px solid color-mix(in srgb, currentColor 9%, transparent);
+}
+
+.topxIntropage .topxDashTable td.topxDashNum,
+.topxIntropage .topxDashTable th.topxDashNum {
+	text-align: right;
+	white-space: nowrap;
+}
+
+.topxIntropage .topxDashTable td.topxDashCenter,
+.topxIntropage .topxDashTable th.topxDashCenter {
+	text-align: center;
+}
+
+.topxIntropage .topxDashGlyph {
+	color: #2ecc71;
+	text-decoration: none;
+}
+
+.topxIntropage .topxDashGlyph:hover,
+.topxIntropage .topxDashGlyph:focus-visible {
+	color: #27ae60;
+}
+
+/* The Source Distribution card's "Unsupported" segment and legend chip. */
+.topxIntropage .ccStackSeg--dis {
+	background: color-mix(in srgb, currentColor 35%, transparent);
+}
+
+/* The line closing a panel cut to its row budget. */
+.topxIntropage .topxDashMore {
+	margin-top: 4px;
+	font-size: 11px;
+	color: color-mix(in srgb, currentColor 65%, transparent);
+}
+
+.topxIntropage .topxDashMore a {
+	color: inherit;
+}

@@ -78,6 +78,12 @@ if (!function_exists('db_fetch_assoc_prepared')) {
 			return ($GLOBALS['__test_db_fetch_assoc_prepared'])($sql, $p);
 		}
 
+		// Unparameterized lookups that later gained optional bound filters keep
+		// answering from the plain db_fetch_assoc() stub.
+		if (isset($GLOBALS['__test_db_fetch_assoc']) && !cacti_sizeof($p)) {
+			return ($GLOBALS['__test_db_fetch_assoc'])($sql);
+		}
+
 		return [];
 	}
 }
@@ -116,6 +122,12 @@ if (!function_exists('db_fetch_cell_prepared')) {
 		}
 
 		return '';
+	}
+}
+
+if (!function_exists('db_fetch_insert_id')) {
+	function db_fetch_insert_id() {
+		return $GLOBALS['__test_insert_id'] ?? 0;
 	}
 }
 
@@ -314,9 +326,9 @@ if (!function_exists('cacti_sizeof')) {
 }
 
 if (!function_exists('is_realm_allowed')) {
-	function is_realm_allowed($r) {
+	function is_realm_allowed($r, $u = 0) {
 		if (isset($GLOBALS['__test_is_realm_allowed']) && is_callable($GLOBALS['__test_is_realm_allowed'])) {
-			return ($GLOBALS['__test_is_realm_allowed'])($r);
+			return ($GLOBALS['__test_is_realm_allowed'])($r, $u);
 		}
 
 		return true;
@@ -415,6 +427,68 @@ if (!defined('MESSAGE_LEVEL_ERROR')) {
 if (!function_exists('describe')) {
 	function describe(string $description, Closure $tests): void {
 		$tests();
+	}
+}
+
+if (!defined('FILTER_VALIDATE_IS_NUMERIC_LIST')) {
+	define('FILTER_VALIDATE_IS_NUMERIC_LIST', 100001);
+}
+
+/*
+ * Intropage's panel API. Declared on demand, not here, so a test can first
+ * exercise TopX with Intropage absent (the functions cannot be undeclared).
+ */
+if (!function_exists('topx_test_load_intropage_stubs')) {
+	function topx_test_load_intropage_stubs(): void {
+		if (function_exists('intropage_register_panel')) {
+			return;
+		}
+
+		function intropage_register_panel(array $panel) {
+			$GLOBALS['__test_intropage_registered'][] = $panel;
+
+			if (isset($GLOBALS['__test_intropage_register_result']) && is_callable($GLOBALS['__test_intropage_register_result'])) {
+				return ($GLOBALS['__test_intropage_register_result'])($panel);
+			}
+
+			return true;
+		}
+
+		function intropage_get_panel_registrations(string $plugin = ''): array {
+			return $GLOBALS['__test_intropage_registrations'] ?? [];
+		}
+
+		function intropage_unregister_panel(string $panel_id): bool {
+			$GLOBALS['__test_intropage_unregistered'][] = $panel_id;
+
+			return true;
+		}
+
+		function intropage_unregister_plugin_panels(string $plugin): int {
+			$GLOBALS['__test_intropage_unregistered_plugins'][] = $plugin;
+
+			return 0;
+		}
+
+		function intropage_registration_request_var_types(): array {
+			$types = ['integer' => '', 'numeric' => '', 'boolean' => '', 'alphanumeric' => '', 'string' => ''];
+
+			if (!empty($GLOBALS['__test_intropage_numeric_list'])) {
+				$types['numeric_list'] = '';
+			}
+
+			return $types;
+		}
+
+		function get_panel_lines_count(string $height, int $user_id): int {
+			$lines = $GLOBALS['__test_intropage_lines'] ?? 5;
+
+			return $lines * (['double' => 2, 'triple' => 3][$height] ?? 1);
+		}
+
+		function save_panel_result(array $panel, int $user_id = 0): void {
+			$GLOBALS['__test_saved_panels'][] = ['panel' => $panel, 'user_id' => $user_id];
+		}
 	}
 }
 

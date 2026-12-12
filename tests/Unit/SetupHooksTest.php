@@ -8,16 +8,20 @@ describe('plugin_topx_install', function (): void {
 		$GLOBALS['__test_registered_hooks']  = [];
 		$GLOBALS['__test_registered_realms'] = [];
 		$GLOBALS['__test_db_calls']          = [];
+
+		// The install also syncs the Intropage panels from the source table.
+		unset($GLOBALS['__test_db_fetch_assoc']);
 	});
 
-	it('registers the config_arrays and tab hooks', function (): void {
+	it('registers the config_arrays, tab and poller_bottom hooks', function (): void {
 		plugin_topx_install();
 
-		$hooks = array_column($GLOBALS['__test_registered_hooks'], 'hook');
+		$hooks = array_column($GLOBALS['__test_registered_hooks'], 'function', 'hook');
 
-		expect($hooks)->toContain('config_arrays');
-		expect($hooks)->toContain('top_header_tabs');
-		expect($hooks)->toContain('top_graph_header_tabs');
+		expect($hooks)->toHaveKey('config_arrays');
+		expect($hooks)->toHaveKey('top_header_tabs');
+		expect($hooks)->toHaveKey('top_graph_header_tabs');
+		expect($hooks['poller_bottom'])->toBe('topx_poller_bottom');
 	});
 
 	it('registers the view and management realms', function (): void {
@@ -221,7 +225,7 @@ describe('plugin_topx_upgrade', function (): void {
 		expect(array_column($GLOBALS['__test_registered_realms'], 'file'))->toContain('topx_sources.php');
 
 		$hooks = array_column($GLOBALS['__test_registered_hooks'], 'enabled', 'hook');
-		expect($hooks)->toBe(['config_arrays' => true, 'draw_navigation_text' => true]);
+		expect($hooks)->toBe(['config_arrays' => true, 'draw_navigation_text' => true, 'poller_bottom' => true]);
 	});
 
 	it('only reconciles hooks when the version is unchanged', function (): void {
@@ -231,7 +235,7 @@ describe('plugin_topx_upgrade', function (): void {
 			return strpos($sql, 'SELECT version') !== false ? $current : '';
 		};
 		$GLOBALS['__test_db_fetch_assoc'] = function ($sql) {
-			return [['hook' => 'config_arrays'], ['hook' => 'draw_navigation_text']];
+			return [['hook' => 'config_arrays'], ['hook' => 'draw_navigation_text'], ['hook' => 'poller_bottom']];
 		};
 
 		test_set_current_page('topx.php');

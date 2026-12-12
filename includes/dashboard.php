@@ -168,6 +168,42 @@ function topx_dashboard_tile(string $value, string $label, string $modifier = ''
 }
 
 /**
+ * How many of a card's data rows to render within a row budget. Without a
+ * budget (the TopX dashboards) every row is shown. Otherwise, when the rows and
+ * the card's fixed rows (e.g. a table header) exceed the budget, one row is
+ * kept free for the "+N more" line and at least one data row is shown.
+ *
+ * @param int      $total The number of data rows.
+ * @param int|null $lines The row budget; null for no limit.
+ * @param int      $fixed The card's rows that are always shown.
+ *
+ * @return int The number of data rows to render.
+ */
+function topx_dashboard_rows_shown(int $total, ?int $lines, int $fixed): int {
+	if ($lines === null || $total + $fixed <= $lines) {
+		return $total;
+	}
+
+	return max(1, $lines - $fixed - 1);
+}
+
+/**
+ * The muted "+N more" line closing a card cut to a row budget, linking to the
+ * TopX Overview.
+ *
+ * @param int $more The number of rows that were cut.
+ *
+ * @return string The line HTML.
+ *
+ * @global array $config Cacti global configuration array.
+ */
+function topx_dashboard_more(int $more): string {
+	global $config;
+
+	return '<div class="topxDashMore"><a class="pic" href="' . html_escape($config['url_path'] . 'plugins/topx/topx.php?action=dashboard') . '">' . __esc('+%s more', number_format_i18n($more, 0), 'topx') . '</a></div>';
+}
+
+/**
  * Render a 180-degree SVG gauge showing a value against a scale.
  *
  * @param float|null $current      The value the arc fills to.
@@ -709,26 +745,35 @@ function topx_overview_card_catalog(): array {
 /**
  * Render the body of an Overview card.
  *
- * @param string $key The card key.
+ * @param string     $key   The card key.
+ * @param int[]|null $sites The normalized site ids (empty for All Sites); null
+ *                          uses the Overview's remembered Site filter.
+ * @param bool       $embed Whether the body is embedded outside the TopX page
+ *                          (e.g. an Intropage panel), where the TopX chart
+ *                          script is not loaded, so charts render as tables.
+ * @param int|null   $lines A row budget the whole body must fit (e.g. an
+ *                          Intropage panel's lines); null for no limit.
  *
  * @return string The card body HTML.
  */
-function topx_overview_card_body(string $key): string {
+function topx_overview_card_body(string $key, ?array $sites = null, bool $embed = false, ?int $lines = null): string {
 	global $config;
+
+	$sites ??= topx_overview_sites();
 
 	// Composite "<ds>:<card>" keys render a specific Data Source's drilldown
 	// card right on the Overview; plain keys fall through to the aggregate cards.
 	$composite = topx_overview_parse_composite_key($key);
 
 	if ($composite !== null) {
-		return topx_overview_datasource_card_body($composite['ds_key'], $composite['card']);
+		return topx_overview_datasource_card_body($composite['ds_key'], $composite['card'], $sites);
 	}
 
 	ob_start();
 
 	switch ($key) {
 		case 'summary':
-			$stats = topx_overview_stats();
+			$stats = topx_overview_stats($sites);
 
 			print '<div class="ccTiles">';
 			print topx_dashboard_tile(number_format_i18n($stats['total_types'], 0), __('Source Types', 'topx'));
@@ -739,7 +784,7 @@ function topx_overview_card_body(string $key): string {
 
 			break;
 		case 'distribution':
-			$stats = topx_overview_stats();
+			$stats = topx_overview_stats($sites);
 
 			$segments = [
 				['count' => $stats['supported_types'],   'class' => 'up',  'label' => __('Supported', 'topx')],
@@ -774,7 +819,7 @@ function topx_overview_card_body(string $key): string {
 
 			break;
 		case 'uptime':
-			$buckets = topx_uptime_bucket_days(topx_uptime_host_days());
+			$buckets = topx_uptime_bucket_days(topx_uptime_host_days($sites));
 
 			// Avoid '<'/'>' in labels: billboard injects the tooltip title as
 			// HTML, so a literal angle bracket leaks markup (e.g. "</th>").
@@ -800,6 +845,24 @@ function topx_overview_card_body(string $key): string {
 				break;
 			}
 
+			if ($embed) {
+				$shown = topx_dashboard_rows_shown(cacti_sizeof($labels), $lines, 0);
+
+				print '<table class="cactiTable">';
+
+				foreach (array_slice($labels, 0, $shown) as $index => $label) {
+					print '<tr><td>' . html_escape($label) . '</td><td class="right">' . number_format_i18n($values[$index], 0) . '</td></tr>';
+				}
+
+				print '</table>';
+
+				if ($shown < cacti_sizeof($labels)) {
+					print topx_dashboard_more(cacti_sizeof($labels) - $shown);
+				}
+
+				break;
+			}
+
 			// A distinct multi-hue "colour wheel" across the ranges (warm ->
 			// cool, short uptime -> long) so the chart is not monotone.
 			$uptime_colors = ['#e63946', '#f3722c', '#f9c74f', '#90be6d', '#2a9d8f'];
@@ -808,9 +871,11 @@ function topx_overview_card_body(string $key): string {
 
 			break;
 		case 'types':
-			$list = topx_get_ds_list();
+			$list = topx_get_ds_list($sites);
 
-			if (topx_overview_supported_only()) {
+			// An embedded (shared Intropage) panel lists every type regardless
+			// of the viewer's Overview "Supported" preference.
+			if (!$embed && topx_overview_supported_only()) {
 				$list = array_filter($list, static fn(array $entry): bool => ($entry['supported'] ?? 'false') === 'true');
 			}
 
@@ -828,7 +893,9 @@ function topx_overview_card_body(string $key): string {
 				. '<th class="topxDashCenter">' . __esc('Drilldown', 'topx') . '</th>'
 				. '</tr></thead><tbody>';
 
-			foreach ($list as $entry) {
+			$shown = topx_dashboard_rows_shown(cacti_sizeof($list), $lines, 1);
+
+			foreach (array_slice($list, 0, $shown) as $entry) {
 				$supported = ($entry['supported'] === 'true');
 				$url       = html_escape($config['url_path']) . 'plugins/topx/topx.php?action=view&ds=' . html_escape($entry['key']);
 
@@ -841,6 +908,10 @@ function topx_overview_card_body(string $key): string {
 			}
 
 			print '</tbody></table>';
+
+			if ($shown < cacti_sizeof($list)) {
+				print topx_dashboard_more(cacti_sizeof($list) - $shown);
+			}
 
 			break;
 	}
@@ -855,12 +926,13 @@ function topx_overview_card_body(string $key): string {
  * with the Overview's own TopX (records) selector plus the source's Default
  * Sort so each composite card ranks the way its definition intends.
  *
- * @param int    $ds_key The signed data source key parsed from the card key.
- * @param string $card   The drilldown card key (rankings, chart, ...).
+ * @param int    $ds_key   The signed data source key parsed from the card key.
+ * @param string $card     The drilldown card key (rankings, chart, ...).
+ * @param int[]  $sites  The normalized site ids (empty for All Sites).
  *
  * @return string The rendered card body, or an empty-state message.
  */
-function topx_overview_datasource_card_body(int $ds_key, string $card): string {
+function topx_overview_datasource_card_body(int $ds_key, string $card, array $sites = []): string {
 	$list = topx_get_ds_list();
 
 	if (!array_key_exists($ds_key, $list) || ($list[$ds_key]['supported'] ?? 'false') !== 'true') {
@@ -877,7 +949,7 @@ function topx_overview_datasource_card_body(int $ds_key, string $card): string {
 		'entry'     => $list[$ds_key],
 	];
 
-	return topx_drilldown_card_body($card, $ds, topx_overview_card_filter($list[$ds_key]));
+	return topx_drilldown_card_body($card, $ds, topx_overview_card_filter($list[$ds_key]), $sites);
 }
 
 /**
@@ -916,6 +988,73 @@ function topx_overview_records(): int {
 	$_SESSION['sess_topx_overview_records'] ??= 5;
 
 	return topx_record_limit($_SESSION['sess_topx_overview_records']);
+}
+
+/**
+ * The Overview's Cacti Site filter, validated and persisted in the session like
+ * the other Overview filters. A request value (a comma list of site ids, -1 for
+ * All Sites and 0 for No Site) wins and is remembered; otherwise the stored
+ * value is used, defaulting to All Sites.
+ *
+ * @return int[] The normalized site ids (empty for All Sites).
+ */
+function topx_overview_sites(): array {
+	if (isset_request_var('site')) {
+		$sites = topx_site_normalize(get_filter_request_var('site', FILTER_VALIDATE_IS_NUMERIC_LIST));
+
+		$_SESSION['sess_topx_overview_site'] = cacti_sizeof($sites) ? implode(',', $sites) : '-1';
+	}
+
+	$_SESSION['sess_topx_overview_site'] ??= '-1';
+
+	return topx_site_normalize($_SESSION['sess_topx_overview_site']);
+}
+
+/**
+ * Whether the running Cacti core ships its select2 "N selected" multi-select
+ * (the select2-multi-count class initialized by layout.js applySkin()).
+ *
+ * @return bool True when include/js/select2.js exists.
+ *
+ * @global array $config Cacti global configuration array.
+ */
+function topx_dashboard_site_select2(): bool {
+	global $config;
+
+	return file_exists($config['base_path'] . '/include/js/select2.js');
+}
+
+/**
+ * Render the Overview's multi-select Cacti Site filter: "All Sites" (-1) first,
+ * then "No Site" (0) and every Cacti site. All Sites is selected when no site
+ * is. On cores with select2 the select uses core's select2-multi-count widget;
+ * otherwise js/topx_dashboard.js turns it into a jQuery multiselect. The script
+ * keeps All Sites exclusive and reloads the Overview with the selection joined
+ * by commas (-1 for All Sites).
+ *
+ * @param int[] $selected The normalized site ids (empty for All Sites).
+ *
+ * @return void
+ */
+function topx_dashboard_toolbar_site(array $selected): void {
+	$sites = db_fetch_assoc('SELECT id, name
+		FROM sites
+		ORDER BY name');
+
+	print '<label class="ccToolbarLabel" for="site">' . __esc('Site', 'topx') . '</label>';
+	print '<select id="site" class="' . (topx_dashboard_site_select2() ? 'select2-multi-count' : 'multiselect') . ' topxSiteFilter" multiple'
+		. ' data-select-all-value="-1"'
+		. ' data-select-all-text="' . __esc('All Sites', 'topx') . '"'
+		. ' data-select-count-text="' . __esc('Selected', 'topx') . '"'
+		. ' data-selected-text="' . __esc('# Selected', 'topx') . '">';
+	print '<option value="-1"' . (cacti_sizeof($selected) ? '' : ' selected') . '>' . __esc('All Sites', 'topx') . '</option>';
+	print '<option value="0"' . (in_array(0, $selected, true) ? ' selected' : '') . '>' . __esc('No Site', 'topx') . '</option>';
+
+	foreach ($sites as $site) {
+		print '<option value="' . (int) $site['id'] . '"' . (in_array((int) $site['id'], $selected, true) ? ' selected' : '') . '>' . html_escape($site['name']) . '</option>';
+	}
+
+	print '</select>';
 }
 
 /**
@@ -1015,6 +1154,7 @@ function topx_overview_dashboard(): void {
 	topx_dashboard_toolbar_timespan();
 	topx_dashboard_toolbar_records(topx_overview_records());
 	topx_dashboard_toolbar_supported(topx_overview_supported_only());
+	topx_dashboard_toolbar_site(topx_overview_sites());
 	topx_dashboard_toolbar_add($absent, $meta);
 	topx_dashboard_toolbar_refresh($current_refresh);
 	print '</div>';
@@ -1152,17 +1292,20 @@ function topx_drilldown_available_cards(): array {
  * data source over the selected timespan.
  *
  * @param array $ds     The resolved data source (key, supported, entry).
- * @param array $filter The drilldown filter (records, sort, what).
+ * @param array $filter The drilldown filter (records, sort, what), optionally
+ *                      with a 'span' in seconds that replaces the session
+ *                      timespan when choosing the dsstats bucket.
+ * @param int[] $sites  The normalized site ids (empty for All Sites).
  *
  * @return array{source: array, rows: array, avg: float, peak: float, unit: string}
  */
-function topx_drilldown_payload(array $ds, array $filter): array {
-	$table          = topx_dashboard_bucket();
+function topx_drilldown_payload(array $ds, array $filter, array $sites = []): array {
+	$table          = isset($filter['span']) ? topx_timespan_bucket((int) $filter['span']) : topx_dashboard_bucket();
 	$order          = topx_order_column($filter['what']);
 	$window         = topx_ranking_window((int) $filter['records'], topx_sort_direction($filter['sort']));
 	$computed_order = ($filter['what'] === 'peak') ? 'xpeak' : 'xvalue';
 
-	$ranking = topx_compute_ranking($ds['key'], $ds['supported'], $table, $order, $window['dir'], $window['limit'], $computed_order);
+	$ranking = topx_compute_ranking($ds['key'], $ds['supported'], $table, $order, $window['dir'], $window['limit'], $computed_order, $sites);
 
 	$peak = 0.0;
 
@@ -1208,15 +1351,19 @@ function topx_drilldown_format(float $value, array $source, bool $supported): st
  *                           the persisted drilldown filter is used. The Overview
  *                           passes its own filter so its composite cards honour
  *                           the Overview TopX selector instead of the drilldown's.
+ * @param int[]      $sites  The normalized site ids (empty for All Sites).
+ * @param int|null   $lines  A row budget the body must fit; null for no limit.
+ * @param array|null $payload A topx_drilldown_payload() result the caller
+ *                            already computed for this filter, to reuse.
  *
  * @return string The card body HTML.
  */
-function topx_drilldown_card_body(string $key, array $ds, ?array $filter = null): string {
+function topx_drilldown_card_body(string $key, array $ds, ?array $filter = null, array $sites = [], ?int $lines = null, ?array $payload = null): string {
 	global $config;
 
 	$filter ??= topx_dashboard_drill_filter((string) ($ds['entry']['sorting'] ?? 'desc'));
 
-	$payload = topx_drilldown_payload($ds, $filter);
+	$payload ??= topx_drilldown_payload($ds, $filter, $sites);
 	$source  = $payload['source'];
 	$rows    = $payload['rows'];
 
@@ -1237,7 +1384,9 @@ function topx_drilldown_card_body(string $key, array $ds, ?array $filter = null)
 				. '<th class="topxDashSortable topxDashNum" data-sort="num">' . __esc('Peak', 'topx') . '</th>'
 				. '</tr></thead><tbody>';
 
-			foreach ($rows as $row) {
+			$shown = topx_dashboard_rows_shown(cacti_sizeof($rows), $lines, 1);
+
+			foreach (array_slice($rows, 0, $shown) as $row) {
 				$xvalue = is_null($row['xvalue']) ? 0 : (float) $row['xvalue'];
 				$xpeak  = is_null($row['xpeak']) ? 0 : (float) $row['xpeak'];
 
@@ -1257,6 +1406,10 @@ function topx_drilldown_card_body(string $key, array $ds, ?array $filter = null)
 			}
 
 			print '</tbody></table>';
+
+			if ($shown < cacti_sizeof($rows)) {
+				print topx_dashboard_more(cacti_sizeof($rows) - $shown);
+			}
 
 			break;
 		case 'chart':
