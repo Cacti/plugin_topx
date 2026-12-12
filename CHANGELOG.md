@@ -2,6 +2,10 @@
 
 All notable changes to the TopX plugin are documented in this file.
 
+## Unreleased
+
+* feature: Make the Summary stat tiles open the list behind each number, on the Overview and in the Intropage panel: **Source Types**, **Supported** and **Unsupported** open **TopX Data Sources** (Has Data Sources, matching Supported filter and Site), **Data Sources** opens Cacti's **Data Sources** page (all filters cleared, Site carried), and, for All Sites, a data source's **Summary** card on the Overview opens its drilldown with the same Records/Order (the drilldown has no Site filter). Tiles link only for users holding the target page's realm. The **Unsupported** count no longer includes supported templates, and **TopX Data Sources** gains a **Site** filter so its counts match the Overview's Site selection.
+
 ## 1.3
 
 * issue#23: Rename the **Plugin TopX - View** realm to **View TopX Charts** and list it under the **Normal User** role on the user/group Permissions tab; list **Manage TopX Data Sources** under **General Administration**. Existing grants are kept, and both realm names are now translatable.

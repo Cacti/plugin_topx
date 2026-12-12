@@ -157,14 +157,97 @@ function topx_dashboard_card_chrome(string $key, string $title, int $span, bool 
  * @param string $value    The already-formatted value.
  * @param string $label    The tile label.
  * @param string $modifier An optional accent modifier ('up', 'down', 'warn').
+ * @param string $href     An optional URL of the list behind the value; the
+ *                         tile then renders as a link to it.
+ * @param string $title    The link's tooltip.
  *
  * @return string The tile HTML.
  */
-function topx_dashboard_tile(string $value, string $label, string $modifier = ''): string {
-	return '<div class="ccTile' . ($modifier !== '' ? ' ccTile--' . $modifier : '') . '">'
-		. '<span class="ccTileValue">' . html_escape($value) . '</span>'
-		. '<span class="ccTileLabel">' . html_escape($label) . '</span>'
-		. '</div>';
+function topx_dashboard_tile(string $value, string $label, string $modifier = '', string $href = '', string $title = ''): string {
+	$class = 'ccTile' . ($modifier !== '' ? ' ccTile--' . $modifier : '');
+	$inner = '<span class="ccTileValue">' . html_escape($value) . '</span>'
+		. '<span class="ccTileLabel">' . html_escape($label) . '</span>';
+
+	if ($href === '') {
+		return '<div class="' . $class . '">' . $inner . '</div>';
+	}
+
+	return '<a class="' . $class . ' topxDashTileLink" href="' . html_escape($href) . '"'
+		. ($title !== '' ? ' title="' . html_escape($title) . '"' : '') . '>'
+		. $inner . '</a>';
+}
+
+/**
+ * Whether a user may open a page a stat tile links to: Cacti's Data Sources
+ * page (core realm 3) or one of this plugin's pages (its plugin realm, stored
+ * offset by 100). Works without a session for an Intropage render.
+ *
+ * @param string $file    The page file name (data_sources.php, topx.php or
+ *                        topx_sources.php).
+ * @param int    $user_id The user to check; 0 for the logged-in user.
+ *
+ * @return bool True when the user holds the page's realm.
+ */
+function topx_dashboard_can_open(string $file, int $user_id = 0): bool {
+	if ($file === 'data_sources.php') {
+		$realm = 3;
+	} else {
+		$realm = (int) db_fetch_cell_prepared('SELECT id
+			FROM plugin_realms
+			WHERE plugin = ?
+			AND file = ?',
+			['topx', $file]);
+
+		if ($realm <= 0) {
+			return false;
+		}
+
+		$realm += 100;
+	}
+
+	return (bool) is_realm_allowed($realm, $user_id > 0 ? $user_id : false);
+}
+
+/**
+ * The lists the Overview Summary tiles open, scoped like the tiles. The TopX
+ * Data Sources page (Source Types, Supported, Unsupported) filters one Site or
+ * No Site; Cacti's Data Sources page (Data Sources) filters one Site. A Site
+ * selection a page cannot apply opens all Sites and sets 'note'. A link is ''
+ * when the user lacks the page's realm.
+ *
+ * @param int[] $sites   The normalized site ids (empty for All Sites).
+ * @param int   $user_id The user the card is rendered for; 0 for the
+ *                       logged-in user.
+ *
+ * @return array{types: string, supported: string, unsupported: string, sources: string, note: bool}
+ *
+ * @global array $config Cacti global configuration array.
+ */
+function topx_overview_summary_links(array $sites, int $user_id = 0): array {
+	global $config;
+
+	$links = ['types' => '', 'supported' => '', 'unsupported' => '', 'sources' => '', 'note' => false];
+	$count = cacti_sizeof($sites);
+
+	if (topx_dashboard_can_open('topx_sources.php', $user_id)) {
+		$site = ($count === 1) ? (int) $sites[0] : -1;
+		$base = $config['url_path'] . 'plugins/topx/topx_sources.php?filter=&has_data=true&site_id=' . $site . '&page=1&supported=';
+
+		$links['types']       = $base . '-1';
+		$links['supported']   = $base . '1';
+		$links['unsupported'] = $base . '0';
+		$links['note']        = ($count > 1);
+	}
+
+	if (topx_dashboard_can_open('data_sources.php', $user_id)) {
+		$site = ($count === 1 && $sites[0] > 0) ? (int) $sites[0] : -1;
+
+		$links['sources'] = $config['url_path'] . 'data_sources.php?rfilter=&host_id=-1&site_id=' . $site
+			. '&template_id=-1&profile=-1&input_type=-1&status=-1&orphans=false&page=1';
+		$links['note']    = $links['note'] || ($count > 0 && $site === -1);
+	}
+
+	return $links;
 }
 
 /**
@@ -753,10 +836,13 @@ function topx_overview_card_catalog(): array {
  *                          script is not loaded, so charts render as tables.
  * @param int|null   $lines A row budget the whole body must fit (e.g. an
  *                          Intropage panel's lines); null for no limit.
+ * @param int        $user_id The user the body is rendered for, whose realms
+ *                            decide which tiles link to their lists; 0 for the
+ *                            logged-in user.
  *
  * @return string The card body HTML.
  */
-function topx_overview_card_body(string $key, ?array $sites = null, bool $embed = false, ?int $lines = null): string {
+function topx_overview_card_body(string $key, ?array $sites = null, bool $embed = false, ?int $lines = null, int $user_id = 0): string {
 	global $config;
 
 	$sites ??= topx_overview_sites();
@@ -774,13 +860,18 @@ function topx_overview_card_body(string $key, ?array $sites = null, bool $embed 
 	switch ($key) {
 		case 'summary':
 			$stats = topx_overview_stats($sites);
+			$links = topx_overview_summary_links($sites, $user_id);
 
 			print '<div class="ccTiles">';
-			print topx_dashboard_tile(number_format_i18n($stats['total_types'], 0), __('Source Types', 'topx'));
-			print topx_dashboard_tile(number_format_i18n($stats['supported_types'], 0), __('Supported', 'topx'), $stats['supported_types'] > 0 ? 'up' : '');
-			print topx_dashboard_tile(number_format_i18n($stats['unsupported_types'], 0), __('Unsupported', 'topx'));
-			print topx_dashboard_tile(number_format_i18n($stats['total_sources'], 0), __('Data Sources', 'topx'));
+			print topx_dashboard_tile(number_format_i18n($stats['total_types'], 0), __('Source Types', 'topx'), '', $links['types'], __('List these source types', 'topx'));
+			print topx_dashboard_tile(number_format_i18n($stats['supported_types'], 0), __('Supported', 'topx'), $stats['supported_types'] > 0 ? 'up' : '', $links['supported'], __('List the supported TopX Data Sources', 'topx'));
+			print topx_dashboard_tile(number_format_i18n($stats['unsupported_types'], 0), __('Unsupported', 'topx'), '', $links['unsupported'], __('List the Data Templates without a TopX definition', 'topx'));
+			print topx_dashboard_tile(number_format_i18n($stats['total_sources'], 0), __('Data Sources', 'topx'), '', $links['sources'], __('List these Data Sources', 'topx'));
 			print '</div>';
+
+			if ($links['note']) {
+				print '<p class="topxDashNote">' . __esc('Some linked lists filter a single Site only, so they open all Sites.', 'topx') . '</p>';
+			}
 
 			break;
 		case 'distribution':
@@ -1361,6 +1452,9 @@ function topx_drilldown_format(float $value, array $source, bool $supported): st
 function topx_drilldown_card_body(string $key, array $ds, ?array $filter = null, array $sites = [], ?int $lines = null, ?array $payload = null): string {
 	global $config;
 
+	// An explicit filter means the card is shown outside the drilldown page.
+	$embedded = ($filter !== null);
+
 	$filter ??= topx_dashboard_drill_filter((string) ($ds['entry']['sorting'] ?? 'desc'));
 
 	$payload ??= topx_drilldown_payload($ds, $filter, $sites);
@@ -1501,8 +1595,18 @@ function topx_drilldown_card_body(string $key, array $ds, ?array $filter = null,
 
 			break;
 		case 'tiles':
+			// Outside the drilldown page the Data Sources tile opens the
+			// drilldown with the same ranking, so its Rankings card lists them.
+			// The drilldown has no Site filter, so a Site-scoped tile stays plain.
+			$href = '';
+
+			if ($embedded && !cacti_sizeof($sites)) {
+				$href = $config['url_path'] . 'plugins/topx/topx.php?action=view&ds=' . (int) $ds['key']
+					. '&records=' . (int) $filter['records'] . '&sort=' . rawurlencode((string) $filter['sort']) . '&what=' . rawurlencode((string) $filter['what']);
+			}
+
 			print '<div class="ccTiles">';
-			print topx_dashboard_tile(number_format_i18n(cacti_sizeof($rows), 0), __('Data Sources', 'topx'));
+			print topx_dashboard_tile(number_format_i18n(cacti_sizeof($rows), 0), __('Data Sources', 'topx'), '', $href, __('Open these Data Sources in the drilldown', 'topx'));
 			print topx_dashboard_tile(topx_drilldown_format($payload['avg'], $source, $ds['supported']), __('Average', 'topx'), 'up');
 			print topx_dashboard_tile(topx_drilldown_format($payload['peak'], $source, $ds['supported']), __('Peak', 'topx'), 'down');
 			print '</div>';

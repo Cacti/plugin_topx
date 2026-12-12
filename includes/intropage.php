@@ -431,10 +431,12 @@ function topx_intropage_lines(array $panel, int $user_id): int {
  * @param string $panel_id The panel id.
  * @param int[]  $sites    The normalized site ids (empty for All Sites).
  * @param int    $lines    The row budget (see topx_intropage_lines()).
+ * @param int    $user_id  The user the panel is rendered for, whose realms
+ *                         decide which Summary tiles link to their lists.
  *
  * @return array{html: string, severity: string}
  */
-function topx_intropage_render(string $panel_id, array $sites, int $lines = 5): array {
+function topx_intropage_render(string $panel_id, array $sites, int $lines = 5, int $user_id = 0): array {
 	if (read_config_option('dsstats_enable') != 'on') {
 		return ['html' => '<p>' . __esc('Please enable and configure DS Stats to use TopX.', 'topx') . '</p>', 'severity' => 'none'];
 	}
@@ -463,7 +465,7 @@ function topx_intropage_render(string $panel_id, array $sites, int $lines = 5): 
 		return ['html' => '<p>' . __esc('Unknown TopX panel.', 'topx') . '</p>', 'severity' => 'none'];
 	}
 
-	return ['html' => topx_overview_card_body($key, $sites, true, $lines), 'severity' => 'none'];
+	return ['html' => topx_overview_card_body($key, $sites, true, $lines, $user_id), 'severity' => 'none'];
 }
 
 /**
@@ -497,7 +499,7 @@ function topx_intropage_update(array $panel, int $user_id): void {
 	}
 
 	$sites  = topx_site_normalize($panel['vars']['site'] ?? '-1');
-	$result = topx_intropage_render((string) ($panel['panel_id'] ?? ''), $sites, topx_intropage_lines($panel, $user_id));
+	$result = topx_intropage_render((string) ($panel['panel_id'] ?? ''), $sites, topx_intropage_lines($panel, $user_id), $user_id);
 	$html   = topx_intropage_css_link() . '<div class="topxIntropage">' . $result['html'] . '</div>';
 
 	if (strlen($html) > 60000) {

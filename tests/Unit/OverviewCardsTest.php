@@ -368,3 +368,107 @@ describe('topx_overview_render_card', function (): void {
 		expect(topx_overview_render_card('does-not-exist'))->toBe('');
 	});
 });
+
+describe('stat tile drilldown links', function (): void {
+	beforeEach(function (): void {
+		// topx_sources.php is plugin realm 8 (realm id 108).
+		$GLOBALS['__test_db_fetch_cell_prepared'] = function ($sql, $p) {
+			return ($p[1] ?? '') === 'topx_sources.php' ? '8' : '';
+		};
+
+		$GLOBALS['__test_db_fetch_assoc'] = function ($sql) {
+			if (strpos($sql, 'plugin_topx_source') !== false) {
+				return [['dsname' => 'CPU', 'dsid' => '7', 'tplid' => '12', 'sorting' => 'desc', 'dscount' => '2', 'sup' => 'true']];
+			}
+
+			return [
+				['dsname' => 'unsupported - CPU', 'dsid' => '12', 'dscount' => '2', 'sup' => 'false'],
+				['dsname' => 'unsupported - X', 'dsid' => '9', 'dscount' => '1', 'sup' => 'false'],
+			];
+		};
+	});
+
+	afterEach(function (): void {
+		unset($GLOBALS['__test_db_fetch_cell_prepared'], $GLOBALS['__test_db_fetch_assoc'], $GLOBALS['__test_db_fetch_assoc_prepared'], $GLOBALS['__test_is_realm_allowed']);
+	});
+
+	it('renders a linked tile as an escaped anchor and a plain tile as a div', function (): void {
+		expect(topx_dashboard_tile('3', 'Up', 'up', '/x.php?a=1&b="2"', 'Open'))
+			->toBe('<a class="ccTile ccTile--up topxDashTileLink" href="/x.php?a=1&amp;b=&quot;2&quot;" title="Open"><span class="ccTileValue">3</span><span class="ccTileLabel">Up</span></a>');
+		expect(topx_dashboard_tile('3', 'Up', '', '/x.php'))->toBe('<a class="ccTile topxDashTileLink" href="/x.php"><span class="ccTileValue">3</span><span class="ccTileLabel">Up</span></a>');
+		expect(topx_dashboard_tile('3', 'Up'))->toBe('<div class="ccTile"><span class="ccTileValue">3</span><span class="ccTileLabel">Up</span></div>');
+	});
+
+	it('checks the core Data Sources realm and the offset plugin realm for a user', function (): void {
+		$GLOBALS['__test_is_realm_allowed'] = function ($realm, $user) {
+			$GLOBALS['__test_realm_checks'][] = [$realm, $user];
+
+			return true;
+		};
+
+		expect(topx_dashboard_can_open('data_sources.php', 4))->toBeTrue();
+		expect(topx_dashboard_can_open('topx_sources.php'))->toBeTrue();
+		expect(topx_dashboard_can_open('topx.php'))->toBeFalse();
+		expect($GLOBALS['__test_realm_checks'])->toBe([[3, 4], [108, false]]);
+
+		unset($GLOBALS['__test_realm_checks']);
+	});
+
+	it('links every summary tile to its list with the Site carried', function (): void {
+		$links = topx_overview_summary_links([5]);
+
+		expect($links['types'])->toBe('/cacti/plugins/topx/topx_sources.php?filter=&has_data=true&site_id=5&page=1&supported=-1');
+		expect($links['supported'])->toEndWith('&site_id=5&page=1&supported=1');
+		expect($links['unsupported'])->toEndWith('&site_id=5&page=1&supported=0');
+		expect($links['sources'])->toBe('/cacti/data_sources.php?rfilter=&host_id=-1&site_id=5&template_id=-1&profile=-1&input_type=-1&status=-1&orphans=false&page=1');
+		expect($links['note'])->toBeFalse();
+
+		expect(topx_overview_summary_links([])['sources'])->toContain('&site_id=-1&');
+		expect(topx_overview_summary_links([])['note'])->toBeFalse();
+	});
+
+	it('opens all Sites and adds a note when a page cannot apply the Site selection', function (): void {
+		$none = topx_overview_summary_links([0]);
+
+		expect($none['types'])->toContain('&site_id=0&');
+		expect($none['sources'])->toContain('&site_id=-1&');
+		expect($none['note'])->toBeTrue();
+
+		$many = topx_overview_summary_links([3, 5]);
+
+		expect($many['types'])->toContain('&site_id=-1&');
+		expect($many['note'])->toBeTrue();
+	});
+
+	it('leaves the tiles unlinked without the realms', function (): void {
+		$GLOBALS['__test_is_realm_allowed'] = fn ($realm, $user): bool => false;
+
+		expect(topx_overview_summary_links([3, 5]))->toBe(['types' => '', 'supported' => '', 'unsupported' => '', 'sources' => '', 'note' => false]);
+		expect(topx_overview_card_body('summary', []))->not->toContain('topxDashTileLink');
+	});
+
+	it('renders the summary tiles as links whose counts match the lists', function (): void {
+		$GLOBALS['__test_db_fetch_assoc_prepared'] = fn ($sql, $p) => ($GLOBALS['__test_db_fetch_assoc'])($sql);
+
+		$body = topx_overview_card_body('summary', [3, 5], false, null, 4);
+
+		// The raw form of the supported CPU template is not counted as unsupported.
+		expect($body)->toContain('supported=-1" title="List these source types"><span class="ccTileValue">2</span>');
+		expect($body)->toContain('supported=0" title="List the Data Templates without a TopX definition"><span class="ccTileValue">1</span>');
+		expect(substr_count($body, 'topxDashTileLink'))->toBe(4);
+		expect($body)->toContain('class="topxDashNote"');
+	});
+
+	it('links the composite Data Sources tile to the drilldown with its ranking', function (): void {
+		$GLOBALS['__test_db_fetch_assoc_prepared'] = function ($sql, $p) {
+			return [['ldid' => 1, 'name' => 'a', 'xvalue' => 1, 'xpeak' => 2]];
+		};
+
+		$ds   = ['key' => -7, 'supported' => false, 'entry' => ['key' => -7]];
+		$body = topx_drilldown_card_body('tiles', $ds, ['records' => -10, 'sort' => 'asc', 'what' => 'average']);
+
+		expect($body)->toContain('<a class="ccTile topxDashTileLink" href="/cacti/plugins/topx/topx.php?action=view&amp;ds=-7&amp;records=-10&amp;sort=asc&amp;what=average"');
+		// The drilldown cannot apply a Site, so a Site-scoped tile stays plain.
+		expect(topx_drilldown_card_body('tiles', $ds, ['records' => 5, 'sort' => 'desc', 'what' => 'peak'], [3]))->not->toContain('topxDashTileLink');
+	});
+});

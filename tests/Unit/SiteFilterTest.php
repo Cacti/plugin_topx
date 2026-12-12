@@ -257,3 +257,22 @@ describe('topx_drilldown_payload span', function (): void {
 		unset($GLOBALS['__test_span_sql']);
 	});
 });
+
+describe('topx_sources_usage_join', function (): void {
+	it('counts every data source for All Sites', function (): void {
+		$usage = topx_sources_usage_join(-1);
+
+		expect($usage['params'])->toBe([]);
+		expect($usage['sql'])->not->toContain('host AS h');
+		expect($usage['sql'])->toContain('AS u ON u.data_template_id = dt.id');
+	});
+
+	it('limits the counts to one Site or to No Site', function (): void {
+		$usage = topx_sources_usage_join(5);
+
+		expect($usage['params'])->toBe([5]);
+		expect($usage['sql'])->toContain('INNER JOIN host AS h')->toContain('h.site_id IN (?)');
+
+		expect(topx_sources_usage_join(0)['sql'])->toContain('NOT EXISTS (SELECT 1 FROM sites');
+	});
+});

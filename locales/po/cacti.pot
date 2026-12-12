@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-11 16:56-0500\n"
+"POT-Creation-Date: 2026-12-12 17:54-0500\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: Cacti Developers <developers@cacti.net>>\n"
 "Language-Team: Cacti Developers <developers@cacti.net>\n"
@@ -237,11 +237,31 @@ msgid "Data Sources"
 msgstr ""
 
 #: includes/dashboard.php
+msgid "List these source types"
+msgstr ""
+
+#: includes/dashboard.php
 msgid "Source Types"
 msgstr ""
 
 #: includes/dashboard.php
+msgid "List the supported TopX Data Sources"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "List the Data Templates without a TopX definition"
+msgstr ""
+
+#: includes/dashboard.php
 msgid "Unsupported"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "List these Data Sources"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Some linked lists filter a single Site only, so they open all Sites."
 msgstr ""
 
 #: includes/dashboard.php
@@ -304,11 +324,11 @@ msgstr ""
 msgid "Unknown card."
 msgstr ""
 
-#: includes/dashboard.php
+#: includes/dashboard.php topx_sources.php
 msgid "Site"
 msgstr ""
 
-#: includes/dashboard.php
+#: includes/dashboard.php topx_sources.php
 msgid "All Sites"
 msgstr ""
 
@@ -320,7 +340,7 @@ msgstr ""
 msgid "# Selected"
 msgstr ""
 
-#: includes/dashboard.php
+#: includes/dashboard.php topx_sources.php
 msgid "No Site"
 msgstr ""
 
@@ -371,6 +391,10 @@ msgstr ""
 
 #: includes/dashboard.php
 msgid "Avg Alert"
+msgstr ""
+
+#: includes/dashboard.php
+msgid "Open these Data Sources in the drilldown"
 msgstr ""
 
 #: includes/dashboard.php
