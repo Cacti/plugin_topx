@@ -617,7 +617,10 @@ function topx_uptime_host_days(array $sites = []): array {
 
 /**
  * Computes high-level counts across the TopX data source catalogue for the
- * overview dashboard tiles and distribution card.
+ * overview dashboard tiles and distribution card. The catalogue also lists
+ * every supported template in its raw (unsupported) form; such entries are not
+ * counted as unsupported, so the counts match the TopX Data Sources page, where
+ * a template is either supported or not.
  *
  * @param int[] $sites The normalized site ids (empty for All Sites).
  *
@@ -626,6 +629,14 @@ function topx_uptime_host_days(array $sites = []): array {
  */
 function topx_overview_stats(array $sites = []): array {
 	$list = topx_get_ds_list($sites);
+
+	$supported_tpls = [];
+
+	foreach ($list as $entry) {
+		if ($entry['supported'] === 'true') {
+			$supported_tpls[(int) ($entry['template_id'] ?? 0)] = true;
+		}
+	}
 
 	$supported   = 0;
 	$unsupported = 0;
@@ -639,7 +650,7 @@ function topx_overview_stats(array $sites = []): array {
 	foreach ($list as $entry) {
 		if ($entry['supported'] === 'true') {
 			$supported++;
-		} else {
+		} elseif (!isset($supported_tpls[(int) ($entry['template_id'] ?? 0)])) {
 			$unsupported++;
 		}
 

@@ -457,6 +457,20 @@ describe('topx_intropage_update', function (): void {
 		expect($GLOBALS['__test_saved_panels'][0]['panel']['data'])->toContain('ccTiles');
 	});
 
+	it('links the summary tiles by the panel user\'s realms', function (): void {
+		$GLOBALS['__test_is_realm_allowed'] = function ($realm, $user) {
+			return $user === 4 && $realm !== 3;
+		};
+
+		topx_intropage_update(['id' => 5, 'panel_id' => 'topx_fleet_summary'], 4);
+
+		$data = $GLOBALS['__test_saved_panels'][0]['panel']['data'];
+
+		expect(substr_count($data, 'topxDashTileLink'))->toBe(3);
+		expect($data)->toContain('href="/cacti/plugins/topx/topx_sources.php?');
+		expect($data)->not->toContain('data_sources.php');
+	});
+
 	it('asks for DS Stats when it is disabled', function (): void {
 		$GLOBALS['__test_config_options']['dsstats_enable'] = '';
 

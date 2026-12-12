@@ -512,6 +512,30 @@ function topx_source_remove(array $ids): void {
 }
 
 /**
+ * Builds the join the TopX Data Sources page uses for its In Use column: the
+ * number of data sources per Data Template, optionally limited to the devices
+ * of one Site (or of no Site), with the same Site rule as the Overview.
+ *
+ * @param int $site_id The Site filter: -1 for All Sites, 0 for No Site.
+ *
+ * @return array{sql: string, params: array} The LEFT JOIN on alias dt and its
+ *         bound parameters.
+ */
+function topx_sources_usage_join(int $site_id): array {
+	$site = topx_site_filter_sql(topx_site_normalize($site_id), 'dtd.local_data_id');
+
+	return [
+		'sql'    => "LEFT JOIN (
+			SELECT dtd.data_template_id, COUNT(DISTINCT dtd.local_data_id) AS in_use
+				FROM data_template_data AS dtd{$site['join']}
+				WHERE dtd.local_data_id > 0{$site['where']}
+				GROUP BY dtd.data_template_id
+			) AS u ON u.data_template_id = dt.id",
+		'params' => $site['params'],
+	];
+}
+
+/**
  * Builds the data template choices for the edit form's template picker, keyed
  * by the portable template hash (what the source table stores). Each label is
  * annotated with how many data sources currently use the template so the

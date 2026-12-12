@@ -926,6 +926,11 @@ function topx_sources(): void {
 			'pageset' => true,
 			'default' => read_config_option('default_has') == 'on' ? 'true' : 'false',
 		],
+		'site_id' => [
+			'filter'  => FILTER_VALIDATE_INT,
+			'pageset' => true,
+			'default' => '-1',
+		],
 		'sort_column' => [
 			'filter'  => FILTER_CALLBACK,
 			'default' => 'name',
@@ -953,30 +958,25 @@ function topx_sources(): void {
 	// A single projection over both configured (supported) definitions and
 	// bare, unconfigured Data Templates, so the Supported filter can show
 	// either set. All request-derived pieces are bound, never concatenated.
-	$usage = 'LEFT JOIN (
-			SELECT data_template_id, COUNT(DISTINCT local_data_id) AS in_use
-			FROM data_template_data
-			WHERE local_data_id > 0
-			GROUP BY data_template_id
-		) AS u ON u.data_template_id = dt.id';
+	$usage = topx_sources_usage_join((int) get_request_var('site_id'));
 
 	$base = "SELECT s.id AS id, s.dt_name AS name, dt.name AS template, s.hash AS hash,
 			s.operation AS operation, s.unit AS unit, s.range_type AS range_type,
 			s.chart_label AS chart_label, COALESCE(u.in_use, 0) AS in_use, 'Yes' AS supported
 		FROM plugin_topx_source AS s
 		LEFT JOIN data_template AS dt ON dt.hash = s.hash
-		$usage
+		{$usage['sql']}
 		UNION ALL
 		SELECT 0 AS id, dt.name AS name, dt.name AS template, dt.hash AS hash,
 			'' AS operation, '' AS unit, 0 AS range_type,
 			'' AS chart_label, COALESCE(u.in_use, 0) AS in_use, 'No' AS supported
 		FROM data_template AS dt
 		LEFT JOIN plugin_topx_source AS s ON s.hash = dt.hash
-		$usage
+		{$usage['sql']}
 		WHERE s.id IS NULL AND dt.hash != ''";
 
 	$sql_where  = '';
-	$sql_params = [];
+	$sql_params = array_merge($usage['params'], $usage['params']);
 
 	if (get_request_var('filter') != '') {
 		$sql_where    = 'WHERE (name LIKE ? OR template LIKE ?)';
@@ -1111,7 +1111,8 @@ function topx_sources(): void {
 
 /**
  * Renders the filter toolbar for the management list: a text search, the
- * Supported (All/Yes/No) dropdown, a rows selector and Import/Export links.
+ * Supported (All/Yes/No) dropdown, a Site dropdown (scopes the In Use counts),
+ * a rows selector and Import/Export links.
  *
  * @return void
  */
@@ -1132,6 +1133,22 @@ function topx_sources_filter(): void {
 								<option value='-1'<?php print (get_request_var('supported') == '-1' ? ' selected' : ''); ?>><?php print __('All', 'topx'); ?></option>
 								<option value='1'<?php print (get_request_var('supported') == '1' ? ' selected' : ''); ?>><?php print __('Yes', 'topx'); ?></option>
 								<option value='0'<?php print (get_request_var('supported') == '0' ? ' selected' : ''); ?>><?php print __('No', 'topx'); ?></option>
+							</select>
+						</td>
+						<td><?php print __('Site', 'topx'); ?></td>
+						<td>
+							<select id='site_id'>
+								<option value='-1'<?php print (get_request_var('site_id') == '-1' ? ' selected' : ''); ?>><?php print __('All Sites', 'topx'); ?></option>
+								<option value='0'<?php print (get_request_var('site_id') == '0' ? ' selected' : ''); ?>><?php print __('No Site', 'topx'); ?></option>
+								<?php
+								$sites = db_fetch_assoc('SELECT id, name
+									FROM sites
+									ORDER BY name');
+
+								foreach ($sites as $site) {
+									print "<option value='" . (int) $site['id'] . "'" . (get_request_var('site_id') == $site['id'] ? ' selected' : '') . '>' . html_escape($site['name']) . "</option>\n";
+								}
+								?>
 							</select>
 						</td>
 						<td><?php print __('Rows', 'topx'); ?></td>
@@ -1171,6 +1188,7 @@ function topx_sources_filter(): void {
 					strURL  = 'topx_sources.php?header=false';
 					strURL += '&filter='+encodeURIComponent($('#filter').val());
 					strURL += '&supported='+$('#supported').val();
+					strURL += '&site_id='+$('#site_id').val();
 					strURL += '&has_data='+$('#has_data').is(':checked');
 					strURL += '&rows='+$('#rows').val();
 					loadPageNoHeader(strURL);
@@ -1183,7 +1201,7 @@ function topx_sources_filter(): void {
 				$(function() {
 					$('#refresh').click(function() { applyFilter(); });
 					$('#clear').click(function() { clearFilter(); });
-					$('#supported, #rows').on('change', function() { applyFilter(); });
+					$('#supported, #site_id, #rows').on('change', function() { applyFilter(); });
 					$('#has_data').on('click', function() { applyFilter(); });
 					$('#import').click(function() { loadUrl({url:'topx_sources.php?action=import'}); });
 					$('#export').click(function() { document.location = 'topx_sources.php?action=export'; });
