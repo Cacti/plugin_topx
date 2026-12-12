@@ -20,7 +20,9 @@ This README describes the current source branch.
 
 | Code | Plugin version | Minimum Cacti declared in `INFO` |
 | --- | --- | --- |
-| Source branch | 1.2 | 1.2.32 |
+| Source branch | 1.3 | 1.2.32 |
+| [Published 1.3](https://github.com/Cacti/plugin_topx/releases/tag/v1.3) | 1.3 | 1.2.32 |
+| [Published 1.2](https://github.com/Cacti/plugin_topx/releases/tag/v1.2) | 1.2 | 1.2.32 |
 | [Published 0.7](https://github.com/Cacti/plugin_topx/releases/tag/0.7) | 0.6 | 1.0.0 |
 
 Use the published release's assets and tagged documentation when installing that

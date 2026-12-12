@@ -4,14 +4,13 @@ All notable changes to the TopX plugin are documented in this file.
 
 ## 1.3
 
-* feature: Publish the TopX Overview as Intropage panels when Intropage is installed: Catalogue Summary, Source Distribution, Uptime by Host, Data Sources, and a Rankings panel for each configured data source (`topx_fleet_src_<id>`). The panels are per-user and show data only to users with the **View TopX Charts** realm. Panels register on install, re-sync from a new `poller_bottom` hook (hash-checked, and added on upgrade for existing installs) so added or removed data sources follow, and unregister on uninstall.
-* feature: Add a multi-select **Site** filter to the Overview (All Sites when nothing is selected, **No Site**, or any combination of Cacti sites). It scopes the device-based figures (data source counts, uptime and the data source rankings) and is remembered for the session.
-* issue: Rename the **Plugin TopX - View** realm to **View TopX Charts** and list it under the **Normal User** role on the user/group Permissions tab; list **Manage TopX Data Sources** under **General Administration**. Existing grants are kept, and both realm names are now translatable.
+* issue#23: Rename the **Plugin TopX - View** realm to **View TopX Charts** and list it under the **Normal User** role on the user/group Permissions tab; list **Manage TopX Data Sources** under **General Administration**. Existing grants are kept, and both realm names are now translatable.
+* feature#24: Share the TopX Overview cards with Intropage: register them as Intropage panels (per user, checked against the **View TopX Charts** realm) when Intropage is installed: Catalogue Summary, Source Distribution, Uptime by Host, Data Sources, and a Rankings panel for each configured data source (`topx_fleet_src_<id>`). Panels register on install, re-sync from a new `poller_bottom` hook (hash-checked, and added on upgrade for existing installs) so added or removed data sources follow, and unregister on uninstall.
+* feature#24: Add a multi-select **Site** filter to the Overview (All Sites when nothing is selected, **No Site**, or any combination of Cacti sites). It scopes the device-based figures (data source counts, uptime and the data source rankings) and is remembered for the session.
+* dev#13: Sync css/card-widgets.css with the Cacti core Card API stylesheet (Cacti/cacti#9088, Cacti/cacti#9095): add the card_sparkline() trend line styles
+* dev#19: Sync css/card-widgets.css with the Cacti core Card API stylesheet (Cacti/cacti#9322, Cacti/cacti#9323): add the donut, progress ring, box plot, column chart, multi-line and waffle widgets, a stat change indicator, severity colours for the distribution and mini bars, and a shared series palette
 
 ## 1.2
-
-* dev: Sync css/card-widgets.css with the Cacti core Card API stylesheet (Cacti/cacti#9322, Cacti/cacti#9323): add the donut, progress ring, box plot, column chart, multi-line and waffle widgets, a stat change indicator, severity colours for the distribution and mini bars, and a shared series palette
-* dev: Sync css/card-widgets.css with the Cacti core Card API stylesheet (Cacti/cacti#9088, Cacti/cacti#9095): add the card_sparkline() trend line styles
 
 * feature: Upgrade in place from 0.7 without disabling and re-enabling the plugin. The upgrade now also runs from the TopX tab and pages (0.7 never registered `config_arrays`), back-registers the missing hooks, rewrites 0.7's legacy `topx.php,` view realm row, migrates the decimal places into `final_decimals`, and grants the new **Manage TopX Data Sources** realm once, to administrators (holders of Users/Groups) only.
 
