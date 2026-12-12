@@ -6,7 +6,7 @@ file takes precedence where it is more specific.
 
 ## Priority guidelines
 
-1. **Compatibility**: plugin `topx` version 1.2 (see `INFO`), requiring Cacti **1.2.32+**. CI runs
+1. **Compatibility**: plugin `topx` version 1.3 (see `INFO`), requiring Cacti **1.2.32+**. CI runs
    against Cacti's `1.2.x` branch on PHP 8.2, 8.3, 8.4, 8.5 and 8.6. Write syntax for **PHP 8.2**
    (the lowest version CI tests) and do not rely on Cacti `develop`-only APIs.
 2. **Codebase patterns first**: when this file is silent, follow the nearest existing code in the
