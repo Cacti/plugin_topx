@@ -118,13 +118,35 @@ function topx_site_filter_sql(array $sites, string $ldid): array {
 }
 
 /*
- * Cacti's dsstats tables keep one row per (local_data_id, rrd_name, cf): cf 0
- * holds the statistics of the AVERAGE consolidation function and cf 1 those of
- * MAX (see lib/dsstats.php). TopX ranks the AVERAGE rows only, so every query on
- * a data_source_stats_* table filters on this value.
+ * Cacti 1.3's dsstats tables keep one row per (local_data_id, rrd_name, cf): cf
+ * 0 holds the statistics of the AVERAGE consolidation function and cf 1 those
+ * of MAX (see lib/dsstats.php). TopX ranks the AVERAGE rows only, so every query
+ * on a data_source_stats_* table that has a cf column filters on this value.
  */
 if (!defined('TOPX_DSSTATS_CF_AVERAGE')) {
 	define('TOPX_DSSTATS_CF_AVERAGE', 0);
+}
+
+/**
+ * Returns the SQL predicates that keep only the AVERAGE consolidation rows of a
+ * dsstats table. Cacti 1.2.x tables have no cf column (one row per data source
+ * and rrd_name), so both predicates are empty there and the query is unchanged.
+ *
+ * @param string $table Whitelisted dsstats table name (see topx_age_table).
+ * @param string $alias The alias of the joined dsstats table.
+ *
+ * @return array{join: string, sub: string} ' AND <alias>.cf = 0' for the joined
+ *               table and ' AND cf = 0' for an unaliased sub-select, or empty
+ *               strings when the table has no cf column.
+ */
+function topx_dsstats_cf_sql(string $table, string $alias = 't2'): array {
+	if (!db_column_exists($table, 'cf')) {
+		return ['join' => '', 'sub' => ''];
+	}
+
+	$cf = (int) TOPX_DSSTATS_CF_AVERAGE;
+
+	return ['join' => " AND $alias.cf = $cf", 'sub' => " AND cf = $cf"];
 }
 
 /**
@@ -479,12 +501,12 @@ function topx_average_rows($rows): float {
  */
 function topx_combined_sum_average(string $table, int $id, string $base_rrd, string $where_rrd, array $sites = []): float {
 	$site = topx_site_filter_sql($sites, 't1.local_data_id');
-	$cf   = TOPX_DSSTATS_CF_AVERAGE;
+	$cf   = topx_dsstats_cf_sql($table);
 
 	$rows = db_fetch_assoc_prepared("SELECT t1.local_data_id AS ldid,
-		average / (SELECT average FROM $table WHERE local_data_id = ldid AND rrd_name = ? AND cf = $cf) AS xvalue
+		average / (SELECT average FROM $table WHERE local_data_id = ldid AND rrd_name = ?{$cf['sub']}) AS xvalue
 		FROM data_template_data AS t1
-		LEFT JOIN $table AS t2 ON t1.local_data_id = t2.local_data_id AND t2.cf = $cf{$site['join']}
+		LEFT JOIN $table AS t2 ON t1.local_data_id = t2.local_data_id{$cf['join']}{$site['join']}
 		WHERE t1.data_template_id = ? AND rrd_name = ?{$site['where']}",
 		array_merge([$base_rrd, $id, $where_rrd], $site['params']));
 
@@ -506,12 +528,12 @@ function topx_combined_sum_average(string $table, int $id, string $base_rrd, str
  */
 function topx_combined_sum_mean(string $table, int $id, string $field_a, string $field_b, array $sites = []): float {
 	$site = topx_site_filter_sql($sites, 't1.local_data_id');
-	$cf   = TOPX_DSSTATS_CF_AVERAGE;
+	$cf   = topx_dsstats_cf_sql($table);
 
 	$rows = db_fetch_assoc_prepared("SELECT t2.local_data_id AS ldid,
-		(average + (SELECT average FROM $table WHERE local_data_id = t2.local_data_id AND rrd_name = ? AND cf = $cf)) AS xvalue
+		(average + (SELECT average FROM $table WHERE local_data_id = t2.local_data_id AND rrd_name = ?{$cf['sub']})) AS xvalue
 		FROM data_template_data AS t1
-		LEFT JOIN $table AS t2 ON t1.local_data_id = t2.local_data_id AND t2.cf = $cf{$site['join']}
+		LEFT JOIN $table AS t2 ON t1.local_data_id = t2.local_data_id{$cf['join']}{$site['join']}
 		WHERE t1.data_template_id = ? AND rrd_name = ?{$site['where']}",
 		array_merge([$field_b, $id, $field_a], $site['params']));
 
@@ -538,13 +560,13 @@ function topx_combined_sum_mean(string $table, int $id, string $field_a, string 
  */
 function topx_combined_result(string $table, int $id, string $base_rrd, string $where_rrd, int $mult, string $order_col, string $dir, string $limit_clause, array $sites = []): array {
 	$site = topx_site_filter_sql($sites, 't1.local_data_id');
-	$cf   = TOPX_DSSTATS_CF_AVERAGE;
+	$cf   = topx_dsstats_cf_sql($table);
 
 	return topx_db_rows(db_fetch_assoc_prepared("SELECT name_cache AS name, t2.local_data_id AS ldid,
-		$mult * average + $mult * (SELECT average FROM $table WHERE local_data_id = ldid AND rrd_name = ? AND cf = $cf) AS xvalue,
-		$mult * peak + $mult * (SELECT peak FROM $table WHERE local_data_id = ldid AND rrd_name = ? AND cf = $cf) AS xpeak
+		$mult * average + $mult * (SELECT average FROM $table WHERE local_data_id = ldid AND rrd_name = ?{$cf['sub']}) AS xvalue,
+		$mult * peak + $mult * (SELECT peak FROM $table WHERE local_data_id = ldid AND rrd_name = ?{$cf['sub']}) AS xpeak
 		FROM data_template_data AS t1
-		LEFT JOIN $table AS t2 ON t1.local_data_id = t2.local_data_id AND t2.cf = $cf{$site['join']}
+		LEFT JOIN $table AS t2 ON t1.local_data_id = t2.local_data_id{$cf['join']}{$site['join']}
 		WHERE t1.data_template_id = ? AND rrd_name = ?{$site['where']}
 		ORDER BY $order_col $dir$limit_clause",
 		array_merge([$base_rrd, $base_rrd, $id, $where_rrd], $site['params'])));
@@ -624,7 +646,7 @@ function topx_uptime_bucket_days(array $days_list): array {
  */
 function topx_uptime_host_days(array $sites = []): array {
 	$site = topx_site_filter_sql($sites, 's.local_data_id');
-	$cf   = TOPX_DSSTATS_CF_AVERAGE;
+	$cf   = topx_dsstats_cf_sql('data_source_stats_hourly', 's');
 
 	// The host join is already part of this query, so only the site predicate
 	// is applied.
@@ -632,7 +654,7 @@ function topx_uptime_host_days(array $sites = []): array {
 		FROM data_source_stats_hourly AS s
 		INNER JOIN data_local AS dl ON s.local_data_id = dl.id
 		INNER JOIN host AS h ON dl.host_id = h.id
-		WHERE s.cf = $cf AND s.rrd_name LIKE '%uptime%' AND s.average > 0{$site['where']}
+		WHERE s.rrd_name LIKE '%uptime%'{$cf['join']} AND s.average > 0{$site['where']}
 		GROUP BY h.id",
 		$site['params']);
 
@@ -751,7 +773,7 @@ function topx_operation_divisor(string $operation): float {
 function topx_compute_ranking(int $ds_key, bool $supported, string $table, string $order, string $dir, int $limit, string $computed_order, array $sites = []): array {
 	$limit_clause = $limit > 0 ? " LIMIT $limit" : '';
 	$site         = topx_site_filter_sql($sites, 't1.local_data_id');
-	$cf           = TOPX_DSSTATS_CF_AVERAGE;
+	$cf           = topx_dsstats_cf_sql($table);
 	$source       = [];
 	$result       = [];
 	$avg          = 0;
@@ -760,7 +782,7 @@ function topx_compute_ranking(int $ds_key, bool $supported, string $table, strin
 		$id = $ds_key;
 
 		$from = " FROM data_template_data AS t1
-			LEFT JOIN $table AS t2 ON t1.local_data_id = t2.local_data_id AND t2.cf = $cf{$site['join']}
+			LEFT JOIN $table AS t2 ON t1.local_data_id = t2.local_data_id{$cf['join']}{$site['join']}
 			WHERE t1.data_template_id = ?{$site['where']}";
 
 		$avg = db_fetch_cell_prepared("SELECT AVG(average)$from", array_merge([$id], $site['params']));
@@ -795,7 +817,7 @@ function topx_compute_ranking(int $ds_key, bool $supported, string $table, strin
 
 	if ($single) {
 		$from = " FROM data_template_data AS t1
-			LEFT JOIN $table AS t2 ON t1.local_data_id = t2.local_data_id AND t2.cf = $cf{$site['join']}
+			LEFT JOIN $table AS t2 ON t1.local_data_id = t2.local_data_id{$cf['join']}{$site['join']}
 			WHERE t1.data_template_id = ?{$site['where']}";
 
 		$avg    = db_fetch_cell_prepared("SELECT AVG(average) / ?$from", array_merge([$divisor, $id], $site['params']));
@@ -807,17 +829,17 @@ function topx_compute_ranking(int $ds_key, bool $supported, string $table, strin
 		[$denom_rrd, $numer_rrd] = array_pad(explode('%', $operation, 2), 2, '');
 
 		$columns = "name_cache AS name, t2.local_data_id AS ldid,
-			100 * average / (SELECT average FROM $table WHERE local_data_id = ldid AND rrd_name = ? AND cf = $cf) AS xvalue,
-			100 * peak / (SELECT peak FROM $table WHERE local_data_id = ldid AND rrd_name = ? AND cf = $cf) AS xpeak";
+			100 * average / (SELECT average FROM $table WHERE local_data_id = ldid AND rrd_name = ?{$cf['sub']}) AS xvalue,
+			100 * peak / (SELECT peak FROM $table WHERE local_data_id = ldid AND rrd_name = ?{$cf['sub']}) AS xpeak";
 
 		$from = " FROM data_template_data AS t1
-			LEFT JOIN $table AS t2 ON t1.local_data_id = t2.local_data_id AND t2.cf = $cf{$site['join']}
+			LEFT JOIN $table AS t2 ON t1.local_data_id = t2.local_data_id{$cf['join']}{$site['join']}
 			WHERE t1.data_template_id = ? AND rrd_name = ?{$site['where']}";
 
 		$result = db_fetch_assoc_prepared("SELECT $columns $from ORDER BY $computed_order $dir$limit_clause", array_merge([$denom_rrd, $denom_rrd, $id, $numer_rrd], $site['params']));
 
 		$xavg = db_fetch_assoc_prepared("SELECT t1.local_data_id AS ldid,
-			100 * average / (SELECT average FROM $table WHERE local_data_id = ldid AND rrd_name = ? AND cf = $cf) AS xvalue
+			100 * average / (SELECT average FROM $table WHERE local_data_id = ldid AND rrd_name = ?{$cf['sub']}) AS xvalue
 			$from", array_merge([$denom_rrd, $id, $numer_rrd], $site['params']));
 
 		$avg = topx_average_rows($xavg);
