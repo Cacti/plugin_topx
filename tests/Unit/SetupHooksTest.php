@@ -144,6 +144,10 @@ describe('topx_seed_sources', function (): void {
 
 		expect(count($inserts))->toBe(9);
 
+		foreach ($inserts as $insert) {
+			expect($insert['sql'])->toContain('`system`');
+		}
+
 		unset($GLOBALS['__test_db_fetch_cell']);
 	});
 });

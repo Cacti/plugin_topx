@@ -182,7 +182,7 @@ function topx_seed_sources(): void {
 
 	foreach ($defaults as $row) {
 		db_execute_prepared('INSERT INTO plugin_topx_source
-			(sorting, dt_name, hash, operation, unit, final_operation, final_unit, final_number, final_decimals, system,
+			(sorting, dt_name, hash, operation, unit, final_operation, final_unit, final_number, final_decimals, `system`,
 			range_type, range_normal, range_warning, range_alert, chart_label)
 			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
 			$row);
