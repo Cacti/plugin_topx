@@ -8,18 +8,20 @@ msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
 "POT-Creation-Date: 2026-12-12 17:54-0500\n"
-"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"Last-Translator: Automatically generated\n"
-"Language-Team: none\n"
+"PO-Revision-Date: 2026-12-15 13:18+0000\n"
+"Last-Translator: Ekaterine papava <papava.e@gtu.ge>\n"
+"Language-Team: Georgian <https://translate.cacti.net/projects/cacti/topx/ka/>"
+"\n"
 "Language: ka\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
+"X-Generator: Weblate 5.11.4\n"
 
 #: includes/arrays.php
 msgid "Last Hour"
-msgstr ""
+msgstr "ბოლო საათი"
 
 #: includes/arrays.php
 msgid "Last Day"
@@ -71,23 +73,23 @@ msgstr ""
 
 #: includes/arrays.php topx_sources.php
 msgid "All"
-msgstr ""
+msgstr "ყველა"
 
 #: includes/arrays.php includes/sources.php
 msgid "Normal"
-msgstr ""
+msgstr "ნორმალური"
 
 #: includes/arrays.php
 msgid "Reverse"
-msgstr ""
+msgstr "უკუღმა"
 
 #: includes/arrays.php includes/dashboard.php
 msgid "Average"
-msgstr ""
+msgstr "საშუალო"
 
 #: includes/arrays.php includes/dashboard.php
 msgid "Peak"
-msgstr ""
+msgstr "პიკი"
 
 #: includes/arrays.php
 msgid "View TopX Charts"
@@ -107,7 +109,7 @@ msgstr ""
 
 #: includes/arrays.php
 msgid "Management"
-msgstr ""
+msgstr "მართვა"
 
 #: includes/arrays.php setup.php topx_sources.php
 msgid "TopX Data Sources"
@@ -132,7 +134,7 @@ msgstr ""
 
 #: includes/dashboard.php
 msgid "Refresh"
-msgstr ""
+msgstr "განახლება"
 
 #: includes/dashboard.php
 msgid "Remove from page"
@@ -149,7 +151,7 @@ msgstr ""
 
 #: includes/dashboard.php
 msgid "Value"
-msgstr ""
+msgstr "მნიშვნელობა"
 
 #: includes/dashboard.php
 msgid "No data to chart yet."
@@ -169,7 +171,7 @@ msgstr ""
 
 #: includes/dashboard.php
 msgid "Overview"
-msgstr ""
+msgstr "მიმოხილვა"
 
 #: includes/dashboard.php
 msgid "Data Source"
@@ -193,7 +195,7 @@ msgstr ""
 
 #: includes/dashboard.php
 msgid "Timespan"
-msgstr ""
+msgstr "ხანგრძლივობა"
 
 #: includes/dashboard.php
 msgid "Add card"
@@ -205,11 +207,11 @@ msgstr ""
 
 #: includes/dashboard.php setup.php
 msgid "TopX"
-msgstr ""
+msgstr "TopX"
 
 #: includes/dashboard.php topx_sources.php
 msgid "Supported"
-msgstr ""
+msgstr "მხარდაჭერილი"
 
 #: includes/dashboard.php
 msgid "Edit Rule"
@@ -253,7 +255,7 @@ msgstr ""
 
 #: includes/dashboard.php
 msgid "Unsupported"
-msgstr ""
+msgstr "მხარდაუჭერელია"
 
 #: includes/dashboard.php
 msgid "List these Data Sources"
@@ -293,23 +295,23 @@ msgstr ""
 
 #: includes/dashboard.php
 msgid "Hosts"
-msgstr ""
+msgstr "ჰოსტები"
 
 #: includes/dashboard.php
 msgid "Count"
-msgstr ""
+msgstr "რაოდენობა"
 
 #: includes/dashboard.php
 msgid "Drilldown"
-msgstr ""
+msgstr "დაწვრილებითი აღწერა"
 
 #: includes/dashboard.php topx_sources.php
 msgid "No"
-msgstr ""
+msgstr "არა"
 
 #: includes/dashboard.php topx_sources.php
 msgid "Yes"
-msgstr ""
+msgstr "კი"
 
 #: includes/dashboard.php
 msgid "Open drilldown"
@@ -325,7 +327,7 @@ msgstr ""
 
 #: includes/dashboard.php topx_sources.php
 msgid "Site"
-msgstr ""
+msgstr "საიტი"
 
 #: includes/dashboard.php topx_sources.php
 msgid "All Sites"
@@ -333,7 +335,7 @@ msgstr ""
 
 #: includes/dashboard.php
 msgid "Selected"
-msgstr ""
+msgstr "მონიშნულია"
 
 #: includes/dashboard.php
 msgid "# Selected"
@@ -345,7 +347,7 @@ msgstr ""
 
 #: includes/dashboard.php
 msgid "Rankings"
-msgstr ""
+msgstr "რეიტინგები"
 
 #: includes/dashboard.php
 msgid "Ranking Chart"
@@ -353,7 +355,7 @@ msgstr ""
 
 #: includes/dashboard.php
 msgid "Summary"
-msgstr ""
+msgstr "შეჯამება"
 
 #: includes/dashboard.php
 msgid "Average and Peak"
@@ -398,19 +400,19 @@ msgstr ""
 
 #: includes/dashboard.php
 msgid "0–25%"
-msgstr ""
+msgstr "0–25%"
 
 #: includes/dashboard.php
 msgid "25–50%"
-msgstr ""
+msgstr "25–50%"
 
 #: includes/dashboard.php
 msgid "50–75%"
-msgstr ""
+msgstr "50–75%"
 
 #: includes/dashboard.php
 msgid "75–100%"
-msgstr ""
+msgstr "75–100%"
 
 #: includes/dashboard.php
 msgid "How the selected data sources spread across value bands, measured against the highest value (100% = the peak)."
@@ -426,15 +428,15 @@ msgstr ""
 
 #: includes/dashboard.php
 msgid "Records"
-msgstr ""
+msgstr "ჩანაწერები"
 
 #: includes/dashboard.php
 msgid "Order"
-msgstr ""
+msgstr "მიმდევრობა"
 
 #: includes/dashboard.php
 msgid "What"
-msgstr ""
+msgstr "რა"
 
 #: includes/intropage.php
 msgid "Counts of TopX data source types and data sources."
@@ -495,31 +497,31 @@ msgstr ""
 
 #: includes/sources.php
 msgid "Bits"
-msgstr ""
+msgstr "ბიტები"
 
 #: includes/sources.php
 msgid "Auto"
-msgstr ""
+msgstr "ავტო"
 
 #: includes/sources.php
 msgid "0"
-msgstr ""
+msgstr "0"
 
 #: includes/sources.php
 msgid "1"
-msgstr ""
+msgstr "1"
 
 #: includes/sources.php
 msgid "2"
-msgstr ""
+msgstr "2"
 
 #: includes/sources.php
 msgid "3"
-msgstr ""
+msgstr "3"
 
 #: includes/sources.php
 msgid "4"
-msgstr ""
+msgstr "4"
 
 #: includes/sources.php
 msgid "The import document is empty."
@@ -544,15 +546,15 @@ msgstr ""
 
 #: includes/sources.php
 msgid "(unused)"
-msgstr ""
+msgstr "(გამოუყენებელი)"
 
 #: includes/sources.php
 msgid "Warning"
-msgstr ""
+msgstr "გაფრთხილება"
 
 #: includes/sources.php
 msgid "Alert"
-msgstr ""
+msgstr "განგაში"
 
 #: includes/sources.php
 #, php-format
@@ -574,23 +576,23 @@ msgstr ""
 
 #: setup.php
 msgid "(Edit)"
-msgstr ""
+msgstr "(ჩასწორება)"
 
 #: setup.php topx_sources.php
 msgid "Import"
-msgstr ""
+msgstr "შემოტანა"
 
 #: setup.php
 msgid "Actions"
-msgstr ""
+msgstr "ქმედებები"
 
 #: topx_sources.php
 msgid "Delete"
-msgstr ""
+msgstr "წაშლა"
 
 #: topx_sources.php
 msgid "Export"
-msgstr ""
+msgstr "გატანა"
 
 #: topx_sources.php
 msgid "Please choose a valid Data Template."
@@ -616,11 +618,11 @@ msgstr[1] ""
 
 #: topx_sources.php
 msgid "Cancel"
-msgstr ""
+msgstr "გაუქმება"
 
 #: topx_sources.php
 msgid "Continue"
-msgstr ""
+msgstr "გაგრძელება"
 
 #: topx_sources.php
 msgid "Delete Data Source"
@@ -665,7 +667,7 @@ msgstr ""
 
 #: topx_sources.php
 msgid "Host"
-msgstr ""
+msgstr "ჰოსტი"
 
 #: topx_sources.php
 msgid "Data Query"
@@ -735,11 +737,11 @@ msgstr ""
 
 #: topx_sources.php
 msgid "Ascending"
-msgstr ""
+msgstr "ზრდადობით"
 
 #: topx_sources.php
 msgid "Descending"
-msgstr ""
+msgstr "დაღმავალი"
 
 #: topx_sources.php
 msgid "Display Format"
@@ -843,7 +845,7 @@ msgstr ""
 
 #: topx_sources.php
 msgid "Preview"
-msgstr ""
+msgstr "მინიატურა"
 
 #: topx_sources.php
 msgid "A live preview of this definition over the selected timespan. Save your changes to refresh it."
@@ -851,7 +853,7 @@ msgstr ""
 
 #: topx_sources.php
 msgid "Name"
-msgstr ""
+msgstr "სახელი"
 
 #: topx_sources.php
 msgid "The TopX display name, or the Data Template name when not yet configured."
@@ -859,7 +861,7 @@ msgstr ""
 
 #: topx_sources.php
 msgid "Status"
-msgstr ""
+msgstr "სტატუსი"
 
 #: topx_sources.php
 msgid "Whether a TopX Data Source definition exists for the Data Template."
@@ -875,11 +877,11 @@ msgstr ""
 
 #: topx_sources.php
 msgid "Direction"
-msgstr ""
+msgstr "მიმართულება"
 
 #: topx_sources.php
 msgid "Expression"
-msgstr ""
+msgstr "გამოსახულება"
 
 #: topx_sources.php
 msgid "Chart Label"
@@ -899,15 +901,15 @@ msgstr ""
 
 #: topx_sources.php
 msgid "Search"
-msgstr ""
+msgstr "ძებნა"
 
 #: topx_sources.php
 msgid "Rows"
-msgstr ""
+msgstr "მწკრივები"
 
 #: topx_sources.php
 msgid "Default"
-msgstr ""
+msgstr "ნაგულისხმევი"
 
 #: topx_sources.php
 msgid "Has Data Sources"
@@ -915,7 +917,7 @@ msgstr ""
 
 #: topx_sources.php
 msgid "Go"
-msgstr ""
+msgstr "მიდი"
 
 #: topx_sources.php
 msgid "Set/Refresh Filters"
@@ -923,7 +925,7 @@ msgstr ""
 
 #: topx_sources.php
 msgid "Clear"
-msgstr ""
+msgstr "გასუფთავება"
 
 #: topx_sources.php
 msgid "Clear Filters"
