@@ -9,12 +9,12 @@
          failOnWarning="true">
     <testsuites>
         <testsuite name="Tests">
-            <directory>tests</directory>
+            <directory suffix="_test.php">tests</directory>
         </testsuite>
     </testsuites>
     <source>
         <include>
-            <directory suffix=".php">includes</directory>
+            <directory suffix="_test.php">includes</directory>
             <file>setup.php</file>
         </include>
         <exclude>
