@@ -8,7 +8,7 @@ msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
 "POT-Creation-Date: 2026-12-12 17:54-0500\n"
-"PO-Revision-Date: 2026-12-18 17:18+0000\n"
+"PO-Revision-Date: 2026-12-21 05:07+0000\n"
 "Last-Translator: Ekaterine papava <papava.e@gtu.ge>\n"
 "Language-Team: Georgian <https://translate.cacti.net/projects/cacti/topx/ka/>"
 "\n"
@@ -343,7 +343,7 @@ msgstr ""
 
 #: includes/dashboard.php topx_sources.php
 msgid "No Site"
-msgstr ""
+msgstr "საიტის გარეშე"
 
 #: includes/dashboard.php
 msgid "Rankings"
