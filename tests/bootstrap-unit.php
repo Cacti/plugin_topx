@@ -435,8 +435,8 @@ if (!defined('FILTER_VALIDATE_IS_NUMERIC_LIST')) {
 }
 
 /*
- * Intropage's panel API. Declared on demand, not here, so a test can first
- * exercise TopX with Intropage absent (the functions cannot be undeclared).
+ * Register Intropage's panel API on demand. Tests for missing functions run
+ * in a fresh process because these declarations live until the worker exits.
  */
 if (!function_exists('topx_test_load_intropage_stubs')) {
 	function topx_test_load_intropage_stubs(): void {

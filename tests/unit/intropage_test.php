@@ -114,26 +114,31 @@ function topx_test_intropage_sources(array $sources): void {
 	};
 }
 
-describe('TopX Intropage panels without Intropage', function (): void {
-	beforeEach(function (): void {
-		topx_test_intropage_reset();
-	});
+it('skips sync without Intropage and still forgets the hash on unregister', function (): void {
+	// Functions installed by other tests cannot be unloaded in the current worker.
+	$probe = <<<'PHP'
+require 'tests/bootstrap-unit.php';
+require 'includes/intropage.php';
+require 'setup.php';
+$GLOBALS['__test_set_config_option_calls'] = [];
+$GLOBALS['__test_db_calls'] = [];
+topx_intropage_sync(true);
+topx_intropage_unregister();
+echo json_encode([
+	topx_intropage_site_var_type(),
+	topx_intropage_lines(['height' => 'double'], 3),
+	$GLOBALS['__test_set_config_option_calls'],
+	$GLOBALS['__test_db_calls'],
+], JSON_THROW_ON_ERROR);
+PHP;
+	$process = new Symfony\Component\Process\Process([PHP_BINARY, '-r', $probe], dirname(__DIR__, 2));
+	[$type, $lines, $settings, $calls] = json_decode($process->mustRun()->getOutput(), true, 512, JSON_THROW_ON_ERROR);
 
-	it('skips the sync and still forgets the hash on unregister', function (): void {
-		if (function_exists('intropage_register_panel')) {
-			$this->markTestSkipped('The Intropage stubs were already loaded by an earlier test.');
-		}
-
-		expect(topx_intropage_site_var_type())->toBe('string');
-		expect(topx_intropage_lines(['height' => 'double'], 3))->toBe(5);
-
-		topx_intropage_sync(true);
-		topx_intropage_unregister();
-
-		expect($GLOBALS['__test_set_config_option_calls'])->toBe([]);
-		expect($GLOBALS['__test_db_calls'][0]['sql'])->toContain('DELETE FROM settings');
-		expect($GLOBALS['__test_db_calls'][0]['params'])->toBe(['topx_intropage_sync']);
-	});
+	expect($type)->toBe('string')
+		->and($lines)->toBe(5)
+		->and($settings)->toBe([])
+		->and($calls[0]['sql'])->toContain('DELETE FROM settings')
+		->and($calls[0]['params'])->toBe(['topx_intropage_sync']);
 });
 
 describe('topx_intropage_panels', function (): void {

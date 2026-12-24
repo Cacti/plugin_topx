@@ -94,7 +94,8 @@ afterAll(function (): void {
 
 describe('topx_dashboard_init_timespan', function (): void {
 	it('includes the Cacti timespan library exactly once per request', function (): void {
-		$GLOBALS['__test_timespan_includes'] = 0;
+		// The fixture counts includes for the same lifetime as the function's
+		// static guard, even if an earlier page render initialized it.
 
 		topx_dashboard_init_timespan();
 		topx_dashboard_init_timespan();
