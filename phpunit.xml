@@ -14,7 +14,7 @@
     </testsuites>
     <source>
         <include>
-            <directory suffix="_test.php">includes</directory>
+            <directory suffix=".php">includes</directory>
             <file>setup.php</file>
         </include>
         <exclude>
