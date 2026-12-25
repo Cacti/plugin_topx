@@ -12,11 +12,14 @@ require_once dirname(__DIR__, 2) . '/includes/functions.php';
 
 describe('plugin_topx_csp_nonce', function (): void {
 	it('returns an empty string when CactiSecureHeaders is unavailable', function (): void {
-		if (class_exists('CactiSecureHeaders')) {
-			$this->markTestSkipped('CactiSecureHeaders is present; the delegation path is covered by the isolated-process test.');
-		}
+		$probe = <<<'PHP'
+require 'tests/bootstrap-unit.php';
+require 'includes/functions.php';
+echo json_encode(plugin_topx_csp_nonce(), JSON_THROW_ON_ERROR);
+PHP;
+		$process = new Symfony\Component\Process\Process([PHP_BINARY, '-r', $probe], dirname(__DIR__, 2));
 
-		expect(plugin_topx_csp_nonce())->toBe('');
+		expect(json_decode($process->mustRun()->getOutput(), true, 512, JSON_THROW_ON_ERROR))->toBe('');
 	});
 
 	it('is declared to return a string', function (): void {
@@ -65,9 +68,7 @@ CHILD;
 	});
 
 	it('returns the CactiSecureHeaders nonce attribute in-process once the class is loaded', function (): void {
-		// Runs after the "unavailable" case above. The double is declared at
-		// runtime and returns '' unless a test opts in, so later tests that
-		// render inline scripts are unaffected by its presence.
+		// Return an empty attribute outside this test so later renders are unaffected.
 		if (!class_exists('CactiSecureHeaders', false)) {
 			class CactiSecureHeaders {
 				public static function getNonceAttribute(): string {
