@@ -8,7 +8,7 @@ msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
 "POT-Creation-Date: 2026-11-05 15:53-0500\n"
-"PO-Revision-Date: 2026-12-26 12:11+0000\n"
+"PO-Revision-Date: 2026-12-26 12:23+0000\n"
 "Last-Translator: Daniel Nylander <daniel@danielnylander.se>\n"
 "Language-Team: Swedish <https://translate.cacti.net/projects/cacti/topx/sv/>"
 "\n"
@@ -121,7 +121,7 @@ msgstr "Lägg till ett kort…"
 
 #: includes/dashboard.php
 msgid "Add card"
-msgstr "Lägg till kreditkort"
+msgstr "Lägg till kort"
 
 #: includes/dashboard.php
 msgid "Average and Peak"
@@ -209,7 +209,7 @@ msgstr "Öppna i en dialogruta"
 
 #: includes/dashboard.php
 msgid "Order"
-msgstr "Order"
+msgstr "Ordning"
 
 #: includes/dashboard.php
 msgid "Over 6 months"
