@@ -48,21 +48,21 @@ describe('topx_overview_stats', function (): void {
 	});
 });
 
-describe('topx_combined_sum_average', function (): void {
-	it('binds the rrd names and template id in order and averages the rows', function (): void {
+describe('topx_combined_sum_mean', function (): void {
+	it('binds the rrd names and template id in order and averages the sums', function (): void {
 		$captured = null;
 
 		$GLOBALS['__test_db_fetch_assoc_prepared'] = function ($sql, $params) use (&$captured) {
 			$captured = ['sql' => $sql, 'params' => $params];
 
-			return [['xvalue' => 10], ['xvalue' => 20]];
+			return [['ldid' => 1, 'xvalue' => 10], ['ldid' => 2, 'xvalue' => 20]];
 		};
 
-		$avg = topx_combined_sum_average('data_source_stats_hourly', 42, 'discards_in', 'errors_in');
+		$avg = topx_combined_sum_mean('data_source_stats_hourly', 42, 'discards_in', 'errors_in');
 
 		expect($avg)->toBe(15.0);
-		expect($captured['params'])->toBe(['discards_in', 42, 'errors_in']);
-		expect($captured['sql'])->toContain('data_source_stats_hourly');
+		expect($captured['params'])->toBe(['errors_in', 42, 'discards_in']);
+		expect($captured['sql'])->toContain('average + (SELECT average FROM data_source_stats_hourly');
 
 		unset($GLOBALS['__test_db_fetch_assoc_prepared']);
 	});

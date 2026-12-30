@@ -466,7 +466,8 @@ function topx_get_ds_list(array $sites = []): array {
 
 /**
  * Returns the arithmetic mean of the 'xvalue' column across a set of rows.
- * Kept free of database access so it can be unit tested directly.
+ * Rows without a value are skipped, as SQL AVG() does. Kept free of database
+ * access so it can be unit tested directly.
  *
  * @param array|false $rows Rows each containing a numeric 'xvalue' entry, or
  *                          false when the query failed (treated as no rows).
@@ -474,49 +475,16 @@ function topx_get_ds_list(array $sites = []): array {
  * @return float The mean of all xvalue entries, or 0.0 when there are none.
  */
 function topx_average_rows($rows): float {
-	$rows  = topx_db_rows($rows);
-	$sum   = 0;
-	$count = cacti_count($rows);
+	$values = array_filter(array_column(topx_db_rows($rows), 'xvalue'), static fn($value): bool => $value !== null);
+	$count  = cacti_count($values);
 
-	foreach ($rows as $row) {
-		$sum += $row['xvalue'];
-	}
-
-	return $count > 0 ? $sum / $count : 0.0;
-}
-
-/**
- * Computes the "average all" figure for a combined two-metric data source by
- * averaging, per local data source, the ratio of the where-metric value to the
- * base-metric value. This preserves the original plugin's average calculation
- * for the errors+discards and traffic data sources.
- *
- * @param string $table     Whitelisted dsstats table name (see topx_age_table).
- * @param int    $id        The data template id to aggregate.
- * @param string $base_rrd  The rrd_name used in the correlated sub-select.
- * @param string $where_rrd The rrd_name the outer query filters on.
- * @param int[]  $sites     The normalized site ids (empty for All Sites).
- *
- * @return float The averaged ratio across the matching data sources.
- */
-function topx_combined_sum_average(string $table, int $id, string $base_rrd, string $where_rrd, array $sites = []): float {
-	$site = topx_site_filter_sql($sites, 't1.local_data_id');
-	$cf   = topx_dsstats_cf_sql($table);
-
-	$rows = db_fetch_assoc_prepared("SELECT t1.local_data_id AS ldid,
-		average / (SELECT average FROM $table WHERE local_data_id = ldid AND rrd_name = ?{$cf['sub']}) AS xvalue
-		FROM data_template_data AS t1
-		LEFT JOIN $table AS t2 ON t1.local_data_id = t2.local_data_id{$cf['join']}{$site['join']}
-		WHERE t1.data_template_id = ? AND rrd_name = ?{$site['where']}",
-		array_merge([$base_rrd, $id, $where_rrd], $site['params']));
-
-	return topx_average_rows($rows);
+	return $count > 0 ? array_sum($values) / $count : 0.0;
 }
 
 /**
  * Computes the mean of the two-field sum (A+B) across the instances of a data
- * template, for the generic "A+B" ranking expression. The field names are bound,
- * never concatenated.
+ * template, for every "A+B" ranking expression. The field names are bound, never
+ * concatenated.
  *
  * @param string $table   Whitelisted dsstats table name.
  * @param int    $id      The data template id to aggregate.
@@ -843,23 +811,17 @@ function topx_compute_ranking(int $ds_key, bool $supported, string $table, strin
 			$from", array_merge([$denom_rrd, $id, $numer_rrd], $site['params']));
 
 		$avg = topx_average_rows($xavg);
-	} elseif ($operation === 'discards_in+errors_in') {
-		$avg    = topx_combined_sum_average($table, $id, 'discards_in', 'errors_in', $sites);
-		$result = topx_combined_result($table, $id, 'discards_in', 'errors_in', 1, $computed_order, $dir, $limit_clause, $sites);
-	} elseif ($operation === 'discards_out+errors_out') {
-		$avg    = topx_combined_sum_average($table, $id, 'discards_out', 'errors_out', $sites);
-		$result = topx_combined_result($table, $id, 'discards_out', 'errors_out', 1, $computed_order, $dir, $limit_clause, $sites);
-	} elseif ($operation === 'traffic_in+traffic_out') {
-		$avg    = 8 * topx_combined_sum_average($table, $id, 'traffic_in', 'traffic_out', $sites);
-		$result = topx_combined_result($table, $id, 'traffic_in', 'traffic_out', 8, $computed_order, $dir, $limit_clause, $sites);
 	} elseif (str_contains($operation, '+')) {
-		// Generic two-field sum "A+B": rank by A+B and average the sums across
-		// the instances. Field names come from the saved expression and are
-		// bound inside the helpers, never concatenated.
+		// Two-field sum "A+B": rank by A+B and average the sums across the
+		// instances. Field names come from the saved expression and are bound
+		// inside the helpers, never concatenated. The bundled traffic source is
+		// shown in bits, the RRD fields hold bytes.
 		[$field_a, $field_b] = array_pad(explode('+', $operation, 2), 2, '');
 
-		$avg    = topx_combined_sum_mean($table, $id, $field_a, $field_b, $sites);
-		$result = topx_combined_result($table, $id, $field_a, $field_b, 1, $computed_order, $dir, $limit_clause, $sites);
+		$mult = $operation === 'traffic_in+traffic_out' ? 8 : 1;
+
+		$avg    = $mult * topx_combined_sum_mean($table, $id, $field_a, $field_b, $sites);
+		$result = topx_combined_result($table, $id, $field_a, $field_b, $mult, $computed_order, $dir, $limit_clause, $sites);
 	}
 
 	return ['source' => $source, 'rows' => topx_db_rows($result), 'avg' => (float) $avg];

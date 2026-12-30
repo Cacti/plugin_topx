@@ -63,6 +63,10 @@ describe('topx_average_rows', function (): void {
 	it('returns 0 for an empty set', function (): void {
 		expect(topx_average_rows([]))->toBe(0.0);
 	});
+
+	it('skips rows without a value', function (): void {
+		expect(topx_average_rows([['xvalue' => 2], ['xvalue' => null], ['xvalue' => 4]]))->toBe(3.0);
+	});
 });
 
 describe('topx_operation_divisor', function (): void {

@@ -4,6 +4,7 @@ All notable changes to the TopX plugin are documented in this file.
 
 ## 1.3.2
 
+* issue#45: Show the mean of the ranked sums as the average of the traffic and the errors and discards data sources, instead of the mean of the ratio between the two fields
 * issue#33: Restore the nine default data sources on new MySQL 8 installations
 
 ## 1.3.1

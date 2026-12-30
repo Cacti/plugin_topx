@@ -110,7 +110,7 @@ describe('site scoped queries', function (): void {
 		$assoc = array_values(array_filter($GLOBALS['__test_prepared'], fn($call) => str_contains($call['sql'], 'rrd_name = ?')));
 
 		expect($assoc)->toHaveCount(2);
-		expect($assoc[0]['params'])->toBe(['traffic_in', 12, 'traffic_out', 3]);
+		expect($assoc[0]['params'])->toBe(['traffic_out', 12, 'traffic_in', 3]);
 		expect($assoc[1]['params'])->toBe(['traffic_in', 'traffic_in', 12, 'traffic_out', 3]);
 	});
 });
