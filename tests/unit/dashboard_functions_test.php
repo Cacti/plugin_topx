@@ -188,7 +188,7 @@ describe('topx_compute_ranking', function (): void {
 		expect($captured['avg']['params'][0])->toBe(8640000.0);
 		expect($captured['rows']['sql'])->toContain('t2.average / ?');
 		expect($captured['rows']['sql'])->toContain('t2.peak / ?');
-		expect($captured['rows']['params'])->toBe([8640000.0, 8640000.0, 12]);
+		expect($captured['rows']['params'])->toBe([8640000.0, 8640000.0, 12, 'uptime']);
 		expect($out['rows'])->toHaveCount(1);
 
 		unset($GLOBALS['__test_db_fetch_row_prepared'], $GLOBALS['__test_db_fetch_cell_prepared'], $GLOBALS['__test_db_fetch_assoc_prepared']);
