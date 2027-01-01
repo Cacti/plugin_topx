@@ -4,6 +4,9 @@ All notable changes to the TopX plugin are documented in this file.
 
 ## 1.3.2
 
+* issue#45: Show the mean of the ranked sums as the average of the traffic and the errors and discards data sources, instead of the mean of the ratio between the two fields
+* issue#45: Rank only the field that a single-field Metric Expression names, and accept a bare field name such as `traffic_in`; before, every field of the Data Template was ranked, and a bare name returned nothing
+* issue#45: Leave data sources without a value out of the rankings, so a Bottom list shows the lowest measured data sources instead of empty rows
 * issue#33: Restore the nine default data sources on new MySQL 8 installations
 
 ## 1.3.1

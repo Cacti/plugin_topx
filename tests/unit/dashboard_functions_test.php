@@ -188,7 +188,7 @@ describe('topx_compute_ranking', function (): void {
 		expect($captured['avg']['params'][0])->toBe(8640000.0);
 		expect($captured['rows']['sql'])->toContain('t2.average / ?');
 		expect($captured['rows']['sql'])->toContain('t2.peak / ?');
-		expect($captured['rows']['params'])->toBe([8640000.0, 8640000.0, 12]);
+		expect($captured['rows']['params'])->toBe([8640000.0, 8640000.0, 12, 'uptime']);
 		expect($out['rows'])->toHaveCount(1);
 
 		unset($GLOBALS['__test_db_fetch_row_prepared'], $GLOBALS['__test_db_fetch_cell_prepared'], $GLOBALS['__test_db_fetch_assoc_prepared']);
@@ -316,7 +316,9 @@ describe('topx_compute_ranking', function (): void {
 
 		$out = topx_compute_ranking(-8, true, 'data_source_stats_daily', 'average', 'ASC', 10, 'xpeak');
 
-		expect($captured['avg']['params'])->toBe([$base, 12, $where]);
+		// The average is the mean of the same sums the rows are ranked by.
+		expect($captured['avg']['sql'])->toContain('(average + (SELECT average FROM data_source_stats_daily');
+		expect($captured['avg']['params'])->toBe([$where, 12, $base]);
 		expect($captured['rows']['params'])->toBe([$base, $base, 12, $where]);
 		expect($captured['rows']['sql'])->toContain("$mult * average + $mult * (SELECT average FROM data_source_stats_daily");
 		expect($captured['rows']['sql'])->toContain('ORDER BY xpeak ASC LIMIT 10');
